@@ -8,6 +8,7 @@ import {
   explainProcessor,
   importFileProcessor,
   ingestBatchProcessor,
+  replayProcessor,
   rollupProcessor,
 } from "./processors";
 
@@ -55,6 +56,10 @@ async function setupQueues() {
     new Worker("explain", explainProcessor, {
       connection,
       concurrency: 5,
+    }),
+    new Worker("replay", replayProcessor, {
+      connection,
+      concurrency: 3,
     }),
   ];
 

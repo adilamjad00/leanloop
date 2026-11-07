@@ -31,3 +31,6 @@ P3-T05 done 2026-11-07 Findings list and filters (Findings page with severity/st
 P3-T06 done 2026-11-07 Trace viewer (Traces listing page with table/pagination; trace detail with waterfall timeline, span expansion, token summary, model breakdown)
 P3-T07 done 2026-11-07 LLM-powered finding explanations (Worker processor that generates explanations using Claude; integrated into worker pipeline with concurrency 5)
 P3-T08 done 2026-11-07 Settings UI (Project settings, API key management, provider configuration, team member management with role-based access)
+P4-T01 done 2026-11-07 Replay Lab UI (Experiment dashboard showing test results, comparison charts, patch library with 4 pre-built patches)
+P4-T02 done 2026-11-07 Patch generation engine (4 core patches: loop detection, prompt caching, context reduction, tool optimization; cost estimation and application logic)
+P4-T03 done 2026-11-07 Replay worker processor (Applies patches to sample traces, compares metrics, generates verdicts; integrated into worker pipeline)
