@@ -8,6 +8,7 @@ import { errorHandler } from "./utils/error-handler";
 import { healthRoute } from "./routes/health";
 import { ingestRoute } from "./routes/ingest";
 import { outcomesRoute } from "./routes/outcomes";
+import { filesRoute } from "./routes/files";
 
 const logger = pino({
   redact: {
@@ -44,6 +45,7 @@ async function createApp(): Promise<FastifyInstance> {
   app.register(healthRoute);
   app.register(ingestRoute);
   app.register(outcomesRoute);
+  app.register(filesRoute);
 
   return app;
 }

@@ -7,6 +7,7 @@ import {
   detectProcessor,
   aggregateProcessor,
   rollupProcessor,
+  importFileProcessor,
 } from "./processors";
 
 const logger = pino({
@@ -31,6 +32,7 @@ async function setupQueues() {
     detect: new Queue("detect", { connection }),
     aggregate: new Queue("aggregate", { connection }),
     rollup: new Queue("rollup", { connection, defaultJobOptions: { repeat: { pattern: "*/5 * * * *" } } }),
+    importFile: new Queue("import-file", { connection }),
   };
 
   // Create workers
@@ -54,6 +56,10 @@ async function setupQueues() {
     new Worker("rollup", rollupProcessor, {
       connection,
       concurrency: 1,
+    }),
+    new Worker("import-file", importFileProcessor, {
+      connection,
+      concurrency: 2,
     }),
   ];
 
