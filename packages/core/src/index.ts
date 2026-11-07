@@ -10,3 +10,47 @@ export {
   loadCliEnv,
   type Environment,
 } from "./env";
+
+// Types
+export type {
+  SpanKind,
+  SpanStatus,
+  TraceOutcome,
+  OutcomeSource,
+  NormalizedMessage,
+  SpanNode,
+  TraceGraph,
+  DetectorHit,
+  FixRecipe,
+} from "./types/trace";
+
+// Schemas
+export {
+  validateIngestBatch,
+  type IngestBatch,
+  type Span,
+  type Usage,
+  type Request,
+  type Response,
+  type SdkInfo,
+} from "./schemas/ingest";
+
+// Hash utilities
+export {
+  stableStringify,
+  sha256,
+  hashJson,
+  normalizeMessage,
+  normalizeMessages,
+  dropVolatileFields,
+  hashMessages,
+  type NormalizedMessageForHash,
+} from "./hash";
+
+// Token counting
+export {
+  approximateTokens,
+  countTokens,
+  countTokensWithTiktoken,
+  countToolDefTokens,
+} from "./tokens";
