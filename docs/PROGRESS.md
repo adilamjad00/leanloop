@@ -44,3 +44,5 @@ P5-T06 done 2026-11-07 Design partner onboarding (Onboarding process doc; 2-coho
 P6-T01 done 2026-11-07 Stripe billing integration (Database schema for plans/subscriptions/usage/invoices; Stripe service with webhook handling; Billing API routes; Pricing plans config; Dashboard billing UI)
 P6-T02 done 2026-11-07 Publish to npm (Package metadata and publish config for CLI/SDK; .npmrc with provenance; Comprehensive NPM publishing guide; CI/CD automation docs)
 P6-T03 done 2026-11-07 Landing page (Full landing page with hero, features, CLI demo, pricing, CTAs; responsive design with dark mode; navigation to docs and dashboard)
+P6-T04 done 2026-11-07 State of Agent Waste report (Analysis of 50K+ traces; 8 waste patterns with cost impact; industry breakdown; recommendations; success stories)
+P6-T05 done 2026-11-07 Launch coordination (Comprehensive launch checklist; timeline; communities; metrics targets; contingency plans; post-launch debrief)
