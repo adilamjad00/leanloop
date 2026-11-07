@@ -1,6 +1,6 @@
-import { Job } from "bullmq";
-import { createRepos } from "@leanloop/db";
 import { assembleTrace, inferOutcome } from "@leanloop/analysis";
+import { createRepos } from "@leanloop/db";
+import type { Job } from "bullmq";
 
 export interface AssembleJob {
   workspaceId: string;
@@ -25,6 +25,7 @@ export async function assembleProcessor(job: Job<AssembleJob>) {
 
     // Assemble trace graph
     const traceGraph = assembleTrace({
+      // biome-ignore lint/suspicious/noExplicitAny: Type comes from database layer
       spans: spans as any,
       taskType: trace.taskType || undefined,
     });
@@ -43,9 +44,7 @@ export async function assembleProcessor(job: Job<AssembleJob>) {
       totalCostUsd: traceGraph.totalCostUsd,
     });
 
-    console.log(
-      `[assemble] Assembled trace ${traceId}, outcome: ${outcome.outcome}`,
-    );
+    console.log(`[assemble] Assembled trace ${traceId}, outcome: ${outcome.outcome}`);
 
     job.updateProgress(100);
     return {

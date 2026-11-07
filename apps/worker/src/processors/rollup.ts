@@ -1,6 +1,6 @@
-import { Job } from "bullmq";
-import { createRepos } from "@leanloop/db";
 import { calculateCpst } from "@leanloop/analysis";
+import { createRepos } from "@leanloop/db";
+import type { Job } from "bullmq";
 
 export interface RollupJob {
   workspaceId: string;
@@ -26,6 +26,7 @@ export async function rollupProcessor(job: Job<RollupJob>) {
     const dayEnd = new Date(rollupDay);
     dayEnd.setHours(23, 59, 59, 999);
 
+    // biome-ignore lint/suspicious/noExplicitAny: Type comes from database layer
     const tracesToday = traces.filter((t: any) => {
       const traceTime = new Date(t.firstSeenAt);
       return traceTime >= dayStart && traceTime <= dayEnd;
@@ -34,6 +35,7 @@ export async function rollupProcessor(job: Job<RollupJob>) {
     console.log(`[rollup] Found ${tracesToday.length} traces for rollup`);
 
     // Group by task_type and model
+    // biome-ignore lint/suspicious/noExplicitAny: Type comes from database layer
     const groups = new Map<string, any[]>();
 
     for (const trace of tracesToday) {
@@ -48,22 +50,34 @@ export async function rollupProcessor(job: Job<RollupJob>) {
     for (const [key, group] of groups) {
       const [taskType, model] = key.split(":");
 
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      const successCount = group.filter((t: any) => t.outcome === "success").length;
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      const failureCount = group.filter((t: any) => t.outcome === "failure").length;
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      const unknownCount = group.filter((t: any) => t.outcome === "unknown").length;
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      const totalCostUsd = group.reduce((sum: number, t: any) => sum + (t.totalCostUsd || 0), 0);
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      const successTraces = group.filter((t: any) => t.outcome === "success");
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
+      const successCostUsd = successTraces.reduce(
+        (sum: number, t: any) => sum + (t.totalCostUsd || 0),
+        0,
+      );
+
       const stats = {
         traces: group.length,
-        successes: group.filter((t: any) => t.outcome === "success").length,
-        failures: group.filter((t: any) => t.outcome === "failure").length,
-        unknown: group.filter((t: any) => t.outcome === "unknown").length,
-        totalCostUsd: group.reduce((sum: number, t: any) => sum + (t.totalCostUsd || 0), 0),
-        successCostUsd: group
-          .filter((t: any) => t.outcome === "success")
-          .reduce((sum: number, t: any) => sum + (t.totalCostUsd || 0), 0),
+        successes: successCount,
+        failures: failureCount,
+        unknown: unknownCount,
+        totalCostUsd,
+        successCostUsd,
       };
 
       // Calculate CPST
-      const cpst =
-        stats.successes > 0
-          ? stats.successCostUsd / stats.successes
-          : null;
+      const cpst = stats.successes > 0 ? stats.successCostUsd / stats.successes : null;
 
       // Upsert CPST daily record
       await repos.upsertCpstDaily(projectId, rollupDay, taskType || "", model || "", {
@@ -72,9 +86,7 @@ export async function rollupProcessor(job: Job<RollupJob>) {
         dirty: 0,
       });
 
-      console.log(
-        `[rollup] CPST for ${taskType}/${model}: $${cpst?.toFixed(4) || "N/A"}`,
-      );
+      console.log(`[rollup] CPST for ${taskType}/${model}: $${cpst?.toFixed(4) || "N/A"}`);
     }
 
     job.updateProgress(100);

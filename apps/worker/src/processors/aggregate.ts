@@ -1,6 +1,6 @@
-import { Job } from "bullmq";
-import { createRepos } from "@leanloop/db";
 import { aggregateHits, rankFindings } from "@leanloop/analysis";
+import { createRepos } from "@leanloop/db";
+import type { Job } from "bullmq";
 
 export interface AggregateJob {
   workspaceId: string;
@@ -15,8 +15,7 @@ export async function aggregateProcessor(job: Job<AggregateJob>) {
   try {
     const repos = createRepos({ workspaceId });
 
-    // Get all detector hits for this project from past 30 days
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    // Get all detector hits for this project
     const hits = await repos.listDetectorHits(projectId);
 
     if (!hits.length) {
@@ -25,6 +24,7 @@ export async function aggregateProcessor(job: Job<AggregateJob>) {
     }
 
     // Convert to aggregation format
+    // biome-ignore lint/suspicious/noExplicitAny: Type comes from database layer
     const hitsWithTimestamp = hits.map((hit: any) => ({
       ...hit,
       timestamp: hit.createdAt.getTime(),
@@ -47,8 +47,8 @@ export async function aggregateProcessor(job: Job<AggregateJob>) {
       // Check if finding already exists
       const existing = await repos.listFindings(projectId);
       const existingFinding = existing.find(
-        (f: any) =>
-          f.detectorId === finding.detectorId && f.fingerprint === finding.fingerprint,
+        // biome-ignore lint/suspicious/noExplicitAny: Type comes from database layer
+        (f: any) => f.detectorId === finding.detectorId && f.fingerprint === finding.fingerprint,
       );
 
       if (existingFinding) {
@@ -74,6 +74,7 @@ export async function aggregateProcessor(job: Job<AggregateJob>) {
           cpstDeltaUsd: finding.cpstDeltaUsd,
           confidence: finding.confidence,
           fixRecipe: finding.fixRecipe,
+          // biome-ignore lint/suspicious/noExplicitAny: Type comes from analysis layer
           sampleTraceIds: finding.recentHits.slice(0, 5).map((h: any) => h.traceId),
         });
       }

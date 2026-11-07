@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { useState } from "react";
 
 export default function AuthPage() {
   const [email, setEmail] = useState("");

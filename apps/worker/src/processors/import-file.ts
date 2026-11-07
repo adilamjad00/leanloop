@@ -1,7 +1,7 @@
-import { Job } from "bullmq";
 import { streamJsonlFromS3 } from "@leanloop/api/services/file-upload";
+import { enqueueIngestJob, processIngestBatch } from "@leanloop/api/services/ingest";
 import { ingestBatchSchema } from "@leanloop/core/schemas/ingest";
-import { processIngestBatch, enqueueIngestJob } from "@leanloop/api/services/ingest";
+import type { Job } from "bullmq";
 
 export interface ImportFileJob {
   workspaceId: string;
@@ -72,7 +72,7 @@ export async function importFileProcessor(job: Job<ImportFileJob>) {
       elapsedMs: elapsed,
     };
   } catch (error) {
-    console.error(`[import-file] Fatal error:`, error);
+    console.error("[import-file] Fatal error:", error);
     throw error;
   }
 }

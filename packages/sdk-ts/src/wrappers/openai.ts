@@ -1,13 +1,14 @@
 import { v4 as uuid } from "uuid";
-import { getLeanLoopClient, type SpanData } from "../client";
+import { type SpanData, getLeanLoopClient } from "../client";
 
+// biome-ignore lint/suspicious/noExplicitAny: Dynamic OpenAI client interception
 export function wrapOpenAI(openaiClient: any) {
   const originalCreate = openaiClient.chat.completions.create;
 
-  openaiClient.chat.completions.create = async function (
-    this: any,
-    params: any,
-  ) {
+  // biome-ignore lint/suspicious/noExplicitAny: Dynamic method override for OpenAI client
+  // biome-ignore lint/suspicious/noExplicitAny: this binding for OpenAI client context
+  // biome-ignore lint/suspicious/noExplicitAny: OpenAI completion params
+  openaiClient.chat.completions.create = async function (this: any, params: any) {
     const client = getLeanLoopClient();
     if (!client) {
       return originalCreate.call(this, params);

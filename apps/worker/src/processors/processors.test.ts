@@ -1,8 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
-import { ingestBatchProcessor } from "./ingest-batch";
+import { describe, expect, it, vi } from "vitest";
+import { aggregateProcessor } from "./aggregate";
 import { assembleProcessor } from "./assemble";
 import { detectProcessor } from "./detect";
-import { aggregateProcessor } from "./aggregate";
+import { ingestBatchProcessor } from "./ingest-batch";
 import { rollupProcessor } from "./rollup";
 
 describe("Worker processors", () => {

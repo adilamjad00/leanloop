@@ -1,8 +1,8 @@
 "use server";
 
 import { createHash, randomBytes } from "crypto";
-import { z } from "zod";
 import { createRepos } from "@leanloop/db";
+import { z } from "zod";
 
 const pepper = process.env.API_KEY_PEPPER || "dev-pepper";
 
@@ -12,10 +12,7 @@ const createApiKeySchema = z.object({
   scopes: z.array(z.enum(["ingest", "read"])).min(1),
 });
 
-export async function createApiKey(
-  workspaceId: string,
-  input: z.infer<typeof createApiKeySchema>,
-) {
+export async function createApiKey(workspaceId: string, input: z.infer<typeof createApiKeySchema>) {
   try {
     const validated = createApiKeySchema.parse(input);
 

@@ -1,13 +1,14 @@
-import pino from "pino";
 import { Queue, Worker } from "bullmq";
+import pino from "pino";
 import { createClient } from "redis";
 import {
-  ingestBatchProcessor,
+  aggregateProcessor,
   assembleProcessor,
   detectProcessor,
-  aggregateProcessor,
-  rollupProcessor,
+  explainProcessor,
   importFileProcessor,
+  ingestBatchProcessor,
+  rollupProcessor,
 } from "./processors";
 
 const logger = pino({
@@ -24,16 +25,6 @@ async function setupQueues() {
   await redis.connect();
 
   const connection = redis;
-
-  // Define queues
-  const queues = {
-    ingestBatch: new Queue("ingest-batch", { connection }),
-    assemble: new Queue("assemble", { connection }),
-    detect: new Queue("detect", { connection }),
-    aggregate: new Queue("aggregate", { connection }),
-    rollup: new Queue("rollup", { connection, defaultJobOptions: { repeat: { pattern: "*/5 * * * *" } } }),
-    importFile: new Queue("import-file", { connection }),
-  };
 
   // Create workers
   const workers = [
@@ -61,21 +52,22 @@ async function setupQueues() {
       connection,
       concurrency: 2,
     }),
+    new Worker("explain", explainProcessor, {
+      connection,
+      concurrency: 5,
+    }),
   ];
 
   // Event handlers
-  workers.forEach((worker) => {
+  for (const worker of workers) {
     worker.on("completed", (job) => {
       logger.info({ jobId: job.id, queue: job.queueName, status: "completed" });
     });
 
     worker.on("failed", (job, err) => {
-      logger.error(
-        { jobId: job?.id, queue: job?.queueName, error: err.message },
-        "Job failed",
-      );
+      logger.error({ jobId: job?.id, queue: job?.queueName, error: err.message }, "Job failed");
     });
-  });
+  }
 
   logger.info("🚀 Worker pools started");
 

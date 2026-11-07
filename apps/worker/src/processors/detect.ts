@@ -1,7 +1,7 @@
-import { Job } from "bullmq";
+import { assembleTrace } from "@leanloop/analysis";
 import { createRepos } from "@leanloop/db";
 import { runAll } from "@leanloop/detectors";
-import { assembleTrace } from "@leanloop/analysis";
+import type { Job } from "bullmq";
 
 export interface DetectJob {
   workspaceId: string;
@@ -25,12 +25,15 @@ export async function detectProcessor(job: Job<DetectJob>) {
     if (!spans.length) throw new Error("No spans found");
 
     // Reconstruct trace graph
+    // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
     const traceGraph = assembleTrace({
       spans: spans as any,
       taskType: trace.taskType || undefined,
     });
 
+    // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
     traceGraph.outcome = (trace.outcome as any) || "unknown";
+    // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
     traceGraph.outcomeSource = trace.outcomeSource as any;
 
     // Run all detectors

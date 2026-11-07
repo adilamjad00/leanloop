@@ -1,5 +1,6 @@
-import { AsyncLocalStorage } from "async_hooks";
-import { redactObject, getDefaultRedactionRules } from "@leanloop/core";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import { type RedactionRule, getDefaultRedactionRules, redactObject } from "@leanloop/core";
 
 export interface LeanLoopClientConfig {
   apiKey: string;
@@ -7,7 +8,7 @@ export interface LeanLoopClientConfig {
   baseUrl?: string;
   batchSize?: number;
   batchIntervalMs?: number;
-  redactionRules?: any[];
+  redactionRules?: RedactionRule[];
   enabled?: boolean;
 }
 

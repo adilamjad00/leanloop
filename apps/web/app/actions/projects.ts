@@ -1,12 +1,16 @@
 "use server";
 
-import { z } from "zod";
 import { createRepos } from "@leanloop/db";
 import { headers } from "next/headers";
+import { z } from "zod";
 
 const createProjectSchema = z.object({
   name: z.string().min(1).max(100),
-  slug: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/),
+  slug: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/),
   payloadMode: z.enum(["full", "truncated", "hash_only"]).default("truncated"),
   idleWindowSec: z.number().int().min(1).max(3600).default(60),
 });

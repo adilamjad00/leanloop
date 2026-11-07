@@ -6,4 +6,5 @@ export { stableStringify, sha256, hashJson, normalizeMessage, normalizeMessages,
 export { approximateTokens, countTokens, countTokensWithTiktoken, countToolDefTokens, } from "./tokens";
 export { computeCost, batchComputeCosts, sumCosts, type CostResult, } from "./pricing/cost";
 export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize";
+export { redactText, redactObject, getDefaultRedactionRules, type RedactionRule, } from "./redaction";
 //# sourceMappingURL=index.d.ts.map

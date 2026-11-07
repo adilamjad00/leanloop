@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useSession } from "@/lib/auth-client";
-import { createProject, listProjects } from "@/app/actions/projects";
 import { createApiKey, listApiKeys } from "@/app/actions/api-keys";
+import { createProject, listProjects } from "@/app/actions/projects";
+import { useSession } from "@/lib/auth-client";
+import { useState } from "react";
 
 export default function SettingsPage() {
   const { data: session } = useSession();
@@ -78,7 +78,10 @@ export default function SettingsPage() {
               <h2 className="text-lg font-semibold text-foreground">Create Project</h2>
               <form onSubmit={handleCreateProject} className="space-y-4">
                 <div>
-                  <label htmlFor="project-name" className="block text-sm font-medium text-foreground mb-2">
+                  <label
+                    htmlFor="project-name"
+                    className="block text-sm font-medium text-foreground mb-2"
+                  >
                     Project Name
                   </label>
                   <input
@@ -136,16 +139,21 @@ export default function SettingsPage() {
               ) : (
                 <div className="space-y-2">
                   {apiKeys.map((key) => (
-                    <div key={key.id} className="rounded-lg border border-border bg-card p-4 flex justify-between items-start">
+                    <div
+                      key={key.id}
+                      className="rounded-lg border border-border bg-card p-4 flex justify-between items-start"
+                    >
                       <div>
                         <p className="font-medium text-foreground">{key.name}</p>
-                        <p className="text-xs text-muted-foreground font-mono">ll_live_{key.prefix}...</p>
+                        <p className="text-xs text-muted-foreground font-mono">
+                          ll_live_{key.prefix}...
+                        </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Last used: {key.lastUsedAt || "Never"}</p>
-                        {key.revokedAt && (
-                          <p className="text-xs text-destructive">Revoked</p>
-                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Last used: {key.lastUsedAt || "Never"}
+                        </p>
+                        {key.revokedAt && <p className="text-xs text-destructive">Revoked</p>}
                       </div>
                     </div>
                   ))}

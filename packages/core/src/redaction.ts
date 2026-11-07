@@ -108,10 +108,10 @@ export function redactObject(
 
 export function getDefaultRedactionRules(): RedactionRule[] {
   return [
-    { type: "regex", pattern: BUILTIN_PATTERNS.email.source },
-    { type: "regex", pattern: BUILTIN_PATTERNS.creditCard.source },
-    { type: "regex", pattern: BUILTIN_PATTERNS.apiKey.source },
-    { type: "regex", pattern: BUILTIN_PATTERNS.jwt.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.email!.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.creditCard!.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.apiKey!.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.jwt!.source },
     { type: "path", path: "password" },
     { type: "path", path: "apiKey" },
     { type: "path", path: "secret" },

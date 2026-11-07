@@ -11,4 +11,6 @@ export { approximateTokens, countTokens, countTokensWithTiktoken, countToolDefTo
 // Pricing
 export { computeCost, batchComputeCosts, sumCosts, } from "./pricing/cost";
 export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize";
+// Redaction
+export { redactText, redactObject, getDefaultRedactionRules, } from "./redaction";
 //# sourceMappingURL=index.js.map

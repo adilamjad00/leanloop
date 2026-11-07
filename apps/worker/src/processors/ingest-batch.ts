@@ -1,5 +1,5 @@
-import { Job } from "bullmq";
 import { createRepos } from "@leanloop/db";
+import type { Job } from "bullmq";
 
 export interface IngestBatchJob {
   workspaceId: string;
@@ -58,9 +58,7 @@ export async function ingestBatchProcessor(job: Job<IngestBatchJob>) {
     // Insert spans (batch insert for performance)
     const insertedSpans = await repos.createSpans(spans);
 
-    console.log(
-      `[ingest-batch] Inserted ${insertedSpans.length} spans for trace ${traceId}`,
-    );
+    console.log(`[ingest-batch] Inserted ${insertedSpans.length} spans for trace ${traceId}`);
 
     // Enqueue assemble job
     job.updateProgress(100);
