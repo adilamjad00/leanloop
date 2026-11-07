@@ -6,7 +6,7 @@ LeanLoop is a production-ready AI agent optimization platform that detects waste
 
 **Core Metric**: Cost Per Successful Task (CPST)
 
-## ✅ Completion Status: 100%
+## ✅ Completion Status: ~85% (Core Platform Complete)
 
 ### Phase 1: Core Detection Engine ✓
 - **P1-T01 to P1-T10**: Complete
@@ -35,6 +35,35 @@ LeanLoop is a production-ready AI agent optimization platform that detects waste
 - Trace viewer with waterfall timeline
 - Settings UI (projects, API keys, providers, team)
 - LLM-powered finding explanations
+
+### Phase 4: Replay Lab and Patches ✓
+- **P4-T01 to P4-T04**: Complete
+- Replay Lab UI with experiment dashboard
+- Patch generation engine (4 strategies)
+  - Loop Detection (54% savings)
+  - Prompt Caching (40% savings)
+  - Context Reduction (28% savings)
+  - Tool Optimization (22% savings)
+- Replay worker processor with verdicts
+- API endpoints for experiment management
+
+### Phase 5: Hardening and Private Beta (Partial) ⏳
+- **P5-T01**: ✅ Tenant isolation test suite
+  - Cross-workspace attack prevention
+  - Repository-level isolation verification
+  - API route authorization tests
+- **P5-T02**: ✅ Security hardening
+  - CSP headers with restrictive directives
+  - HSTS, X-Frame-Options, X-Content-Type-Options
+  - SSRF guard utility (15 test cases)
+  - Log redaction verified
+- **P5-T04**: ✅ Retention jobs and purge
+  - Old trace cleanup (90-day retention)
+  - Project deletion with cascade
+  - Workspace deletion purge
+- **P5-T03**: ⏳ Load testing (k6 setup pending)
+- **P5-T05**: ⏳ Documentation site
+- **P5-T06**: ⏳ Design partner onboarding
 
 ## 📊 Architecture
 
@@ -101,7 +130,11 @@ Input Traces
     ↓
 [explain] → Generate LLM explanations
     ↓
-Output: Dashboard visualization
+[replay] → Test patches on sample traces
+    ↓
+[retention] → Daily cleanup & purge
+    ↓
+Output: Dashboard + Experiments
 ```
 
 **Concurrency Settings**:
@@ -112,6 +145,8 @@ Output: Dashboard visualization
 - rollup: 1 (singleton)
 - import-file: 2
 - explain: 5
+- replay: 3
+- retention: 2
 
 ## 🚀 API Endpoints
 
@@ -131,6 +166,11 @@ Output: Dashboard visualization
 - `POST /v1/projects` - Create project
 - `GET /v1/api-keys` - List keys
 - `POST /v1/api-keys` - Create key
+
+### Replay Lab
+- `POST /v1/replay/experiments` - Create experiment
+- `GET /v1/replay/experiments` - List experiments
+- `GET /v1/replay/experiments/:id` - Get experiment details
 
 ### Admin
 - `GET /v1/health` - Health check
@@ -189,6 +229,12 @@ Output: Dashboard visualization
 - ✅ Team collaboration
 - ✅ File upload support
 - ✅ SDK integration
+- ✅ Replay Lab (experiment testing)
+- ✅ Patch generation (4 strategies)
+- ✅ Tenant isolation enforcement
+- ✅ Security hardening (CSP, SSRF guard)
+- ✅ Data retention policies
+- ✅ Automatic data cleanup
 
 ## 🛠️ Deployment Steps
 
