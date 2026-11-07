@@ -9,6 +9,7 @@ import { healthRoute } from "./routes/health";
 import { ingestRoute } from "./routes/ingest";
 import { outcomesRoute } from "./routes/outcomes";
 import { filesRoute } from "./routes/files";
+import { replayPlugin } from "./routes/replay";
 
 const logger = pino({
   redact: {
@@ -46,6 +47,7 @@ async function createApp(): Promise<FastifyInstance> {
   app.register(ingestRoute);
   app.register(outcomesRoute);
   app.register(filesRoute);
+  app.register(replayPlugin);
 
   return app;
 }
