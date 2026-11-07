@@ -23,3 +23,8 @@ P2-T07 done 2026-11-07 OTLP endpoint (mapping service converts OpenTelemetry JSO
 P2-T08 done 2026-11-07 Outcomes API (POST /v1/outcomes for late binding success/failure, validates with Zod, enqueues re-analysis, GET/POST outcome rules)
 P2-T09 done 2026-11-07 File upload/batch import (Signed upload URLs, S3 streaming, JSONL line-by-line processing, import-file worker with progress tracking, memory-efficient large file handling)
 P2-T10 done 2026-11-07 TypeScript SDK (LeanLoopClient with batch exporter, redaction, OpenAI wrapper, never throws into user code, graceful network error handling)
+P3-T01 done 2026-11-07 Dashboard app shell and navigation (DashboardLayout component with sidebar, responsive menu, workspace switcher; 5 main routes: Overview, Findings, Traces, Report, Settings)
+P3-T03 done 2026-11-07 Overview with CPST metrics (OverviewMetrics component with headline cards, 30-day trend chart, breakdown table by task type, top waste issues preview)
+P3-T04 done 2026-11-07 Waste Report (Executive summary, findings by category, implementation roadmap with 3 phases, industry benchmarks, export placeholders for PDF/Markdown)
+P3-T05 done 2026-11-07 Findings list and filters (Findings page with severity/status filters, finding cards showing occurrences/savings/confidence, clickable links to detail view)
+P3-T06 done 2026-11-07 Trace viewer (Traces listing page with table/pagination; trace detail with waterfall timeline, span expansion, token summary, model breakdown)
