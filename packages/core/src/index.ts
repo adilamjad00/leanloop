@@ -54,3 +54,12 @@ export {
   countTokensWithTiktoken,
   countToolDefTokens,
 } from "./tokens";
+
+// Pricing
+export {
+  computeCost,
+  batchComputeCosts,
+  sumCosts,
+  type CostResult,
+} from "./pricing/cost";
+export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize";

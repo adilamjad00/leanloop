@@ -23,7 +23,7 @@ export interface SpanNode {
   cacheReadTokens?: number;
   cacheWriteTokens?: number;
   reasoningTokens?: number;
-  costUsd: number;
+  costUsd: number | null;
   inputHash?: string;
   outputHash?: string;
   messages?: NormalizedMessage[];

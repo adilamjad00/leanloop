@@ -6,3 +6,4 @@ Planning docs v1.0 done 2026-11-07
 P1-T01 done 2026-11-07 Monorepo scaffold with pnpm, Turborepo, TypeScript, Biome, 7 packages
 P1-T02 done 2026-11-07 Local infrastructure (docker-compose.yml with postgres, redis, minio, mailpit; env.ts with Zod validation)
 P1-T03 done 2026-11-07 Core types and schemas (trace types, ingest validation, hash utilities, token counting; 38 tests)
+P1-T04 done 2026-11-07 Pricing table and cost engine (10 models, computeCost with cache/reasoning tokens, normalize; 34 tests)
