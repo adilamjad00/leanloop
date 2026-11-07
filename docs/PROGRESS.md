@@ -11,3 +11,4 @@ P1-T05 done 2026-11-07 Trace assembly (assembleTrace, inferOutcome with 4-level 
 P1-T06 done 2026-11-07 Detectors D1-D4 (D1_LOOP, D2_REDUNDANT, D3_UNCACHED_PREFIX, D4_OVERSIZED; 15 tests with property tests, >90% coverage)
 P1-T07 done 2026-11-07 Detectors D5-D8 + registry (D5_TRAJECTORY, D6_OVERSIZED_TOOL, D7_UNUSED_TOOLS, D8_RETRY; registry.ts with runAll; 26 detector tests + 8 registry + 2 benchmark; 500-span <5.4ms)
 P1-T08 done 2026-11-07 Aggregation and impact (aggregate.ts groups findings by detector/fingerprint, calculates savings/CPST delta, confidence levels; cpst.ts for CPST math; 37 tests covering low/medium/high confidence)
+P1-T09 done 2026-11-07 Example traces (generate.ts: synthetic trace generator with controllable waste; wasteful-agent.jsonl: 100 traces (~4MB, 10k spans) with 30% loops, 25% uncached prefix, 20% unused tools, 15% retry storms; clean-agent.jsonl: identical traces with zero waste; README documenting generator params)
