@@ -5,3 +5,4 @@ export * from "./telemetry";
 export * from "./analysis";
 export * from "./replay";
 export * from "./platform";
+export * from "./billing";

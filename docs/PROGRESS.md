@@ -41,3 +41,4 @@ P5-T03 done 2026-11-07 Load test ingest with k6 (K6 load test script with stages
 P5-T04 done 2026-11-07 Retention jobs and purge (Worker processor for old traces, project deletion, workspace deletion; scheduler for daily cleanup and manual triggers)
 P5-T05 done 2026-11-07 Docs site (Next.js /docs route group; 5 main pages: intro, quickstart, SDK, detectors, security/privacy; responsive sidebar navigation)
 P5-T06 done 2026-11-07 Design partner onboarding (Onboarding process doc; 2-cohort schedule; feedback categories and weekly logs; success metrics and escalation path)
+P6-T01 done 2026-11-07 Stripe billing integration (Database schema for plans/subscriptions/usage/invoices; Stripe service with webhook handling; Billing API routes; Pricing plans config; Dashboard billing UI)
