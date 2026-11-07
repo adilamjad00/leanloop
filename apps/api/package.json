@@ -1,0 +1,33 @@
+{
+  "name": "leanloop-api",
+  "version": "0.0.1",
+  "description": "LeanLoop API server",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "lint": "biome check src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest --run"
+  },
+  "dependencies": {
+    "@leanloop/core": "workspace:*",
+    "@leanloop/db": "workspace:*",
+    "fastify": "^5.1.0",
+    "@fastify/helmet": "^11.1.1",
+    "@fastify/cors": "^9.0.1",
+    "fastify-type-provider-zod": "^2.0.0",
+    "redis": "^4.7.0",
+    "pino": "^9.6.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.17.0",
+    "typescript": "5.6.3",
+    "vitest": "^2.1.8"
+  }
+}

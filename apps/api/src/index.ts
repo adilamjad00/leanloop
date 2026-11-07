@@ -1,0 +1,64 @@
+import Fastify, { FastifyInstance } from "fastify";
+import helmet from "@fastify/helmet";
+import cors from "@fastify/cors";
+import pino from "pino";
+import { authPlugin } from "./plugins/auth";
+import { rateLimitPlugin } from "./plugins/rate-limit";
+import { errorHandler } from "./utils/error-handler";
+import { healthRoute } from "./routes/health";
+import { ingestRoute } from "./routes/ingest";
+
+const logger = pino({
+  redact: {
+    paths: ["authorization", "apiKey", "request.body", "response.content"],
+    remove: true,
+  },
+});
+
+async function createApp(): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger,
+  });
+
+  // Register plugins
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+      },
+    },
+  });
+
+  await app.register(cors, {
+    origin: true,
+  });
+
+  await app.register(authPlugin);
+  await app.register(rateLimitPlugin);
+
+  // Register error handler
+  app.setErrorHandler(errorHandler);
+
+  // Register routes
+  app.register(healthRoute);
+  app.register(ingestRoute);
+
+  return app;
+}
+
+async function main() {
+  const app = await createApp();
+
+  const port = parseInt(process.env.PORT || "3001", 10);
+  const host = process.env.HOST || "0.0.0.0";
+
+  try {
+    await app.listen({ port, host });
+    logger.info(`🚀 Server running on http://${host}:${port}`);
+  } catch (error) {
+    logger.error(error);
+    process.exit(1);
+  }
+}
+
+main();

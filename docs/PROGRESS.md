@@ -16,3 +16,4 @@ P1-T10 done 2026-11-07 CLI audit (audit.ts: stream JSONL, assemble/run detectors
 P2-T01 done 2026-11-07 Database schema and migrations (drizzle schemas: auth, projects, telemetry, analysis, replay, platform; client with pooling; tenant-scoped repositories; seed script; tests for isolation)
 P2-T02 done 2026-11-07 Auth in web (Next.js app with Better Auth Drizzle adapter, magic link and OAuth, workspace switcher, auth middleware, protected routes)
 P2-T03 done 2026-11-07 Projects and API keys (Server actions for CRUD operations, Zod validation, API key generation with one-time display, settings UI for management)
+P2-T04 done 2026-11-07 Fastify API skeleton (Fastify 5 with helmet/CORS, auth plugin with API key validation, Redis rate limiting, error handler, health check, ingest and OTLP endpoints stubs)
