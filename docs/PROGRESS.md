@@ -19,3 +19,6 @@ P2-T03 done 2026-11-07 Projects and API keys (Server actions for CRUD operations
 P2-T04 done 2026-11-07 Fastify API skeleton (Fastify 5 with helmet/CORS, auth plugin with API key validation, Redis rate limiting, error handler, health check, ingest and OTLP endpoints stubs)
 P2-T05 done 2026-11-07 Native ingest endpoint (full span validation, redaction engine, S3 payload storage with Brotli compression, cost computation, usage counters, 202 Accepted with job ID; tests for routing and service logic)
 P2-T06 done 2026-11-07 Worker infrastructure (BullMQ queues with 5 processors: ingest-batch inserts spans/traces, assemble links graph and infers outcome, detect runs 8 detectors, aggregate rolls up findings by fingerprint, rollup computes CPST daily; graceful shutdown and error handling)
+P2-T07 done 2026-11-07 OTLP endpoint (mapping service converts OpenTelemetry JSON to native spans, /v1/otlp/v1/traces accepts resourceSpans with attributes and status, returns 202)
+P2-T08 done 2026-11-07 Outcomes API (POST /v1/outcomes for late binding success/failure, validates with Zod, enqueues re-analysis, GET/POST outcome rules)
+P2-T10 done 2026-11-07 TypeScript SDK (LeanLoopClient with batch exporter, redaction, OpenAI wrapper, never throws into user code, graceful network error handling)

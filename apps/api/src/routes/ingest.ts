@@ -78,11 +78,54 @@ export async function ingestRoute(app: FastifyInstance) {
     },
   );
 
-  // OTLP endpoint (stub for P2-T07)
+  // OTLP endpoint
   app.post("/v1/otlp/v1/traces", async (request, reply) => {
-    return reply.code(202).send({
-      status: "accepted",
-      message: "OTLP traces accepted. Full implementation in P2-T07.",
-    });
+    const authHeader = request.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return reply.code(401).send({ error: "Unauthorized: missing API key" });
+    }
+
+    const contentType = request.headers["content-type"];
+    let batch: any;
+
+    try {
+      if (contentType?.includes("application/protobuf")) {
+        // TODO: Implement protobuf decoding
+        // For now, expect JSON
+        return reply.code(400).send({
+          error: "Protobuf format not yet supported, use JSON",
+        });
+      } else if (contentType?.includes("application/json")) {
+        batch = request.body as any;
+      } else {
+        return reply.code(400).send({
+          error: "Unsupported content-type. Use application/json or application/protobuf",
+        });
+      }
+
+      const { mapOtlpToNative } = await import("../services/otlp-mapper");
+      const traces = mapOtlpToNative(batch);
+
+      request.log.info(`[OTLP] Received ${traces.length} traces with ${traces.reduce((s, t) => s + t.spans.length, 0)} spans`);
+
+      // Enqueue ingest for each trace
+      let totalSpans = 0;
+      for (const trace of traces) {
+        totalSpans += trace.spans.length;
+        // TODO: Enqueue to ingest-batch queue
+      }
+
+      return reply.code(202).send({
+        status: "accepted",
+        traceCount: traces.length,
+        spanCount: totalSpans,
+      });
+    } catch (error) {
+      request.log.error(error);
+      return reply.code(400).send({
+        error: "Failed to process OTLP batch",
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
   });
 }

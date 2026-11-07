@@ -7,6 +7,7 @@ import { rateLimitPlugin } from "./plugins/rate-limit";
 import { errorHandler } from "./utils/error-handler";
 import { healthRoute } from "./routes/health";
 import { ingestRoute } from "./routes/ingest";
+import { outcomesRoute } from "./routes/outcomes";
 
 const logger = pino({
   redact: {
@@ -42,6 +43,7 @@ async function createApp(): Promise<FastifyInstance> {
   // Register routes
   app.register(healthRoute);
   app.register(ingestRoute);
+  app.register(outcomesRoute);
 
   return app;
 }
