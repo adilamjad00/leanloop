@@ -12,7 +12,8 @@ export interface DetectorEntry {
   id: string;
   version: string;
   name: string;
-  detect: (trace: TraceGraph, config: unknown) => DetectorHit[];
+  // biome-ignore lint/suspicious/noExplicitAny: config is dynamically typed per detector
+  detect: (trace: TraceGraph, config?: any) => DetectorHit[];
   defaultConfig: unknown;
   enabled: boolean;
 }

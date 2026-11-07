@@ -25,6 +25,7 @@
     "@leanloop/core": "workspace:*",
     "@leanloop/detectors": "workspace:*",
     "@leanloop/analysis": "workspace:*",
+    "cli-table3": "^0.6.3",
     "commander": "^12.1.0"
   }
 }

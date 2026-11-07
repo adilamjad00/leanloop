@@ -1,5 +1,14 @@
 #!/usr/bin/env node
-// CLI entry point
-import { VERSION } from "./index.js";
+import { program } from "commander";
 
-console.log(`LeanLoop CLI v${VERSION}`);
+import { VERSION } from "./index.js";
+import { auditCommand } from "./commands/audit.js";
+
+program
+  .name("leanloop")
+  .description("LeanLoop: AI agent cost & waste detector")
+  .version(VERSION);
+
+program.addCommand(auditCommand);
+
+program.parse();

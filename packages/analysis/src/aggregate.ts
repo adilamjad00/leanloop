@@ -59,7 +59,10 @@ export function aggregateHits(
   const findings: Finding[] = [];
 
   for (const [key, groupHits] of groups) {
-    const [projectId, detectorId, fingerprint] = key.split("|");
+    const parts = key.split("|");
+    const projectId = parts[0] ?? "";
+    const detectorId = parts[1] ?? "";
+    const fingerprint = parts[2] ?? "";
     const occurrences = groupHits.length;
 
     // Sort by timestamp
