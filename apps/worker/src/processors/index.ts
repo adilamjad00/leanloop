@@ -6,3 +6,4 @@ export { rollupProcessor, type RollupJob } from "./rollup";
 export { importFileProcessor, type ImportFileJob } from "./import-file";
 export { explainProcessor, type ExplainJob } from "./explain";
 export { replayProcessor, type ReplayJob } from "./replay";
+export { retentionProcessor, type RetentionJob } from "./retention";

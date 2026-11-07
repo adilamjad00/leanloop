@@ -9,6 +9,7 @@ import {
   importFileProcessor,
   ingestBatchProcessor,
   replayProcessor,
+  retentionProcessor,
   rollupProcessor,
 } from "./processors";
 
@@ -60,6 +61,10 @@ async function setupQueues() {
     new Worker("replay", replayProcessor, {
       connection,
       concurrency: 3,
+    }),
+    new Worker("retention", retentionProcessor, {
+      connection,
+      concurrency: 2,
     }),
   ];
 

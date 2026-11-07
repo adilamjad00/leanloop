@@ -37,3 +37,4 @@ P4-T03 done 2026-11-07 Replay worker processor (Applies patches to sample traces
 P4-T04 done 2026-11-07 Replay API endpoints (POST/GET /v1/replay/experiments; creates, lists, retrieves experiments with workspace isolation)
 P5-T01 done 2026-11-07 Tenant isolation test suite (Comprehensive tests across repositories and routes; documents all isolation points and common violations to prevent)
 P5-T02 done 2026-11-07 Security pass (CSP headers, security headers (HSTS/DENY/nosniff), log redaction verified, SSRF guard utility with tests, security checklist)
+P5-T04 done 2026-11-07 Retention jobs and purge (Worker processor for old traces, project deletion, workspace deletion; scheduler for daily cleanup and manual triggers)
