@@ -18,3 +18,4 @@ P2-T02 done 2026-11-07 Auth in web (Next.js app with Better Auth Drizzle adapter
 P2-T03 done 2026-11-07 Projects and API keys (Server actions for CRUD operations, Zod validation, API key generation with one-time display, settings UI for management)
 P2-T04 done 2026-11-07 Fastify API skeleton (Fastify 5 with helmet/CORS, auth plugin with API key validation, Redis rate limiting, error handler, health check, ingest and OTLP endpoints stubs)
 P2-T05 done 2026-11-07 Native ingest endpoint (full span validation, redaction engine, S3 payload storage with Brotli compression, cost computation, usage counters, 202 Accepted with job ID; tests for routing and service logic)
+P2-T06 done 2026-11-07 Worker infrastructure (BullMQ queues with 5 processors: ingest-batch inserts spans/traces, assemble links graph and infers outcome, detect runs 8 detectors, aggregate rolls up findings by fingerprint, rollup computes CPST daily; graceful shutdown and error handling)

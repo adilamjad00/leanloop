@@ -1,0 +1,68 @@
+import { Job } from "bullmq";
+import { createRepos } from "@leanloop/db";
+import { runAll } from "@leanloop/detectors";
+import { assembleTrace } from "@leanloop/analysis";
+
+export interface DetectJob {
+  workspaceId: string;
+  projectId: string;
+  traceId: string;
+}
+
+export async function detectProcessor(job: Job<DetectJob>) {
+  const { workspaceId, projectId, traceId } = job.data;
+
+  console.log(`[detect] Processing trace ${traceId}`);
+
+  try {
+    const repos = createRepos({ workspaceId });
+
+    // Get trace and spans
+    const trace = await repos.getTrace(traceId, projectId);
+    if (!trace) throw new Error("Trace not found");
+
+    const spans = await repos.getSpans(traceId, projectId);
+    if (!spans.length) throw new Error("No spans found");
+
+    // Reconstruct trace graph
+    const traceGraph = assembleTrace({
+      spans: spans as any,
+      taskType: trace.taskType || undefined,
+    });
+
+    traceGraph.outcome = (trace.outcome as any) || "unknown";
+    traceGraph.outcomeSource = trace.outcomeSource as any;
+
+    // Run all detectors
+    const hits = runAll(traceGraph);
+
+    console.log(`[detect] Found ${hits.length} issues in trace ${traceId}`);
+
+    // Store detector hits
+    for (const hit of hits) {
+      await repos.createDetectorHit({
+        projectId,
+        traceId,
+        detectorId: hit.detectorId,
+        detectorVersion: hit.version,
+        fingerprint: hit.fingerprint,
+        severity: hit.severity,
+        wastedCostUsd: hit.wastedCostUsd,
+        wastedTokens: hit.wastedTokens,
+        evidenceSpanIds: hit.evidenceSpanIds,
+        details: hit.details,
+        fixRecipe: hit.fixRecipe,
+        taskType: trace.taskType || undefined,
+      });
+    }
+
+    job.updateProgress(100);
+    return {
+      traceId,
+      hitCount: hits.length,
+    };
+  } catch (error) {
+    console.error(`[detect] Error: ${error}`);
+    throw error;
+  }
+}
