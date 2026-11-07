@@ -36,3 +36,4 @@ P4-T02 done 2026-11-07 Patch generation engine (4 core patches: loop detection, 
 P4-T03 done 2026-11-07 Replay worker processor (Applies patches to sample traces, compares metrics, generates verdicts; integrated into worker pipeline)
 P4-T04 done 2026-11-07 Replay API endpoints (POST/GET /v1/replay/experiments; creates, lists, retrieves experiments with workspace isolation)
 P5-T01 done 2026-11-07 Tenant isolation test suite (Comprehensive tests across repositories and routes; documents all isolation points and common violations to prevent)
+P5-T02 done 2026-11-07 Security pass (CSP headers, security headers (HSTS/DENY/nosniff), log redaction verified, SSRF guard utility with tests, security checklist)
