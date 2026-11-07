@@ -43,3 +43,4 @@ P5-T05 done 2026-11-07 Docs site (Next.js /docs route group; 5 main pages: intro
 P5-T06 done 2026-11-07 Design partner onboarding (Onboarding process doc; 2-cohort schedule; feedback categories and weekly logs; success metrics and escalation path)
 P6-T01 done 2026-11-07 Stripe billing integration (Database schema for plans/subscriptions/usage/invoices; Stripe service with webhook handling; Billing API routes; Pricing plans config; Dashboard billing UI)
 P6-T02 done 2026-11-07 Publish to npm (Package metadata and publish config for CLI/SDK; .npmrc with provenance; Comprehensive NPM publishing guide; CI/CD automation docs)
+P6-T03 done 2026-11-07 Landing page (Full landing page with hero, features, CLI demo, pricing, CTAs; responsive design with dark mode; navigation to docs and dashboard)
