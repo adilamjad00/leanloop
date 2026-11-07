@@ -63,3 +63,11 @@ export {
   type CostResult,
 } from "./pricing/cost";
 export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize";
+
+// Redaction
+export {
+  redactText,
+  redactObject,
+  getDefaultRedactionRules,
+  type RedactionRule,
+} from "./redaction";
