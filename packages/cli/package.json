@@ -1,14 +1,41 @@
 {
   "name": "leanloop",
-  "version": "0.0.1",
-  "description": "CLI for LeanLoop cost analysis",
+  "version": "0.1.0",
+  "description": "CLI for LeanLoop - Find and fix waste in AI agents",
+  "author": {
+    "name": "LeanLoop Team",
+    "email": "team@leanloop.dev",
+    "url": "https://leanloop.dev"
+  },
+  "license": "MIT",
+  "homepage": "https://leanloop.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anthropics/leanloop",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/anthropics/leanloop/issues"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "cost-analysis",
+    "optimization",
+    "waste-detection",
+    "cli"
+  ],
   "type": "module",
   "bin": {
     "leanloop": "./dist/cli.js"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "tsc && chmod +x dist/cli.js",
     "lint": "biome check src",

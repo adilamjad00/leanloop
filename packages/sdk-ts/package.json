@@ -1,17 +1,48 @@
 {
   "name": "@leanloop/sdk",
-  "version": "0.0.1",
-  "description": "TypeScript SDK for LeanLoop",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for LeanLoop - Detect and fix waste in AI agents",
+  "author": {
+    "name": "LeanLoop Team",
+    "email": "team@leanloop.dev",
+    "url": "https://leanloop.dev"
+  },
+  "license": "MIT",
+  "homepage": "https://leanloop.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anthropics/leanloop",
+    "directory": "packages/sdk-ts"
+  },
+  "bugs": {
+    "url": "https://github.com/anthropics/leanloop/issues"
+  },
+  "keywords": [
+    "ai",
+    "sdk",
+    "typescript",
+    "agents",
+    "cost-analysis",
+    "optimization"
+  ],
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./openai": {
+      "types": "./dist/wrappers/openai.d.ts",
+      "import": "./dist/wrappers/openai.js"
     }
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": ["dist", "README.md", "LICENSE"],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "tsc",
     "lint": "biome check src",
