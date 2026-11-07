@@ -1,0 +1,10 @@
+{
+  "name": "@leanloop/config",
+  "version": "0.0.1",
+  "description": "Shared TypeScript and Biome configuration",
+  "private": true,
+  "files": [
+    "tsconfig*.json",
+    "biome.json"
+  ]
+}

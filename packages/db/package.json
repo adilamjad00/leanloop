@@ -1,0 +1,35 @@
+{
+  "name": "@leanloop/db",
+  "version": "0.0.1",
+  "description": "Database schema, migrations, and repositories",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist", "migrations"],
+  "scripts": {
+    "build": "tsc",
+    "lint": "biome check src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest --run --pass-with-no-tests",
+    "db:migrate": "drizzle-kit migrate",
+    "db:generate": "drizzle-kit generate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@types/node": "^22.0.0",
+    "drizzle-kit": "^0.24.0",
+    "typescript": "5.6.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@leanloop/core": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.12.1"
+  }
+}

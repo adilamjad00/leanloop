@@ -1,0 +1,30 @@
+{
+  "name": "@leanloop/core",
+  "version": "0.0.1",
+  "description": "Core types, schemas, and utilities",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc",
+    "lint": "biome check src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest --run --pass-with-no-tests"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@types/node": "^22.0.0",
+    "typescript": "5.6.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  }
+}

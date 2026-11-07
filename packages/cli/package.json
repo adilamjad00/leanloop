@@ -1,0 +1,30 @@
+{
+  "name": "leanloop",
+  "version": "0.0.1",
+  "description": "CLI for LeanLoop cost analysis",
+  "type": "module",
+  "bin": {
+    "leanloop": "./dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc && chmod +x dist/cli.js",
+    "lint": "biome check src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest --run --pass-with-no-tests"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@types/node": "^22.0.0",
+    "typescript": "5.6.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@leanloop/core": "workspace:*",
+    "@leanloop/detectors": "workspace:*",
+    "@leanloop/analysis": "workspace:*",
+    "commander": "^12.1.0"
+  }
+}
