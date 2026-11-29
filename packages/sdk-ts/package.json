@@ -34,11 +34,19 @@
     "./openai": {
       "types": "./dist/wrappers/openai.d.ts",
       "import": "./dist/wrappers/openai.js"
+    },
+    "./wrappers/*": {
+      "types": "./dist/wrappers/*.d.ts",
+      "import": "./dist/wrappers/*.js"
     }
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "publishConfig": {
     "access": "public",
     "provenance": true
@@ -52,11 +60,12 @@
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@types/node": "^22.0.0",
+    "@types/uuid": "^10.0.0",
     "typescript": "5.6.3",
     "vitest": "^2.1.8"
   },
   "dependencies": {
     "@leanloop/core": "workspace:*",
-    "uuid": "^10.0.0"
+    "uuid": "^9.0.1"
   }
 }

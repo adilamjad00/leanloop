@@ -1,341 +1,284 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Code, FileUp, Send, Check } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Code2,
+  FileUp,
+  Send,
+  Terminal,
+} from "lucide-react";
+import { Brand } from "@/components/brand";
+import { Badge, Card } from "@/components/ui";
+import { CopyButton } from "@/components/copy-button";
+import { cn } from "@/lib/cn";
 
-type Step = "method" | "instructions" | "verify" | "complete";
+type Step = "method" | "instructions" | "done";
+type MethodId = "sdk" | "otlp" | "upload";
 
-interface IngestMethod {
-  id: "sdk" | "otlp" | "upload";
+const METHODS: {
+  id: MethodId;
   name: string;
   description: string;
-  icon: React.ReactNode;
-  complexity: "Easy" | "Medium" | "Hard";
-}
-
-const ingestMethods: IngestMethod[] = [
+  icon: typeof Code2;
+  effort: string;
+}[] = [
   {
     id: "sdk",
     name: "TypeScript SDK",
-    description: "Native SDK with automatic span tracking and OpenAI integration",
-    icon: <Code size={32} />,
-    complexity: "Easy",
+    description: "Wrap your agent once and get span-level traces automatically.",
+    icon: Code2,
+    effort: "5 minutes",
   },
   {
     id: "otlp",
-    name: "OpenTelemetry (OTLP)",
-    description: "Standard OpenTelemetry format for vendor-agnostic tracing",
-    icon: <Send size={32} />,
-    complexity: "Medium",
+    name: "OpenTelemetry",
+    description: "Send OTLP/HTTP traces from any language or existing collector.",
+    icon: Send,
+    effort: "10 minutes",
   },
   {
     id: "upload",
-    name: "File Upload",
-    description: "Import pre-recorded traces as JSONL files",
-    icon: <FileUp size={32} />,
-    complexity: "Easy",
+    name: "File import",
+    description: "Upload a JSONL export to audit historical runs before instrumenting.",
+    icon: FileUp,
+    effort: "2 minutes",
   },
 ];
 
-const codeExamples = {
+const SNIPPETS: Record<MethodId, string> = {
   sdk: `import { LeanLoopClient } from "@leanloop/sdk";
-import { wrapOpenAI } from "@leanloop/sdk/wrappers/openai";
 
-// Initialize client
-const client = new LeanLoopClient({
-  apiKey: "your-api-key",
-  projectId: "proj-123",
+const leanloop = new LeanLoopClient({
+  apiKey: process.env.LEANLOOP_API_KEY!,
+  projectId: process.env.LEANLOOP_PROJECT_ID!,
 });
 
-// Wrap OpenAI client
-const openai = wrapOpenAI(new OpenAI());
-
-// Use normally - traces auto-recorded
-const result = await openai.chat.completions.create({
-  model: "gpt-4",
-  messages: [{ role: "user", content: "Hello" }],
-});`,
-  otlp: `curl -X POST http://api.leanloop.local/v1/otlp/v1/traces \\
-  -H "Authorization: Bearer your-api-key" \\
+await leanloop.trace(
+  { taskType: "refund_request", agent: "atlas" },
+  async () => refundAgent.invoke(input),
+);`,
+  otlp: `curl -X POST http://localhost:3001/v1/ingest \\
+  -H "Authorization: Bearer $LEANLOOP_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "resourceSpans": [{
-      "resource": { "attributes": [] },
-      "scopeSpans": [{
-        "spans": [{
-          "traceId": "abc123",
-          "spanId": "def456",
-          "name": "chat.completions.create",
-          "attributes": [
-            { "key": "model", "value": { "stringValue": "gpt-4" } }
-          ]
-        }]
-      }]
+    "traceId": "run_01",
+    "taskType": "support_triage",
+    "outcome": "success",
+    "spans": [{
+      "spanId": "s1",
+      "name": "gpt-4o-mini completion",
+      "kind": "llm",
+      "model": "gpt-4o-mini",
+      "inputTokens": 1840,
+      "outputTokens": 220,
+      "costUsd": 0.0041,
+      "startTime": "2026-11-10T09:00:00Z",
+      "endTime": "2026-11-10T09:00:02Z"
     }]
   }'`,
-  upload: `# Create traces.jsonl with one span per line:
-{"traceId":"t1","spanId":"s1","kind":"llm","name":"chat","model":"gpt-4","status":"ok","inputTokens":42,"outputTokens":15}
-{"traceId":"t2","spanId":"s2","kind":"llm","name":"chat","model":"gpt-3.5","status":"ok","inputTokens":38,"outputTokens":12}
+  upload: `# One JSON object per line
+{"traceId":"t1","spanId":"s1","kind":"llm","name":"chat","model":"gpt-4o-mini","status":"ok","inputTokens":1840,"outputTokens":220,"costUsd":0.0041}
 
-# Upload via dashboard or CLI:
-leanloop upload --project proj-123 traces.jsonl`,
+# Upload from the CLI
+leanloop upload --project $LEANLOOP_PROJECT_ID runs.jsonl`,
 };
+
+const STEPS = ["Method", "Connect", "Verify"];
 
 export default function OnboardingPage() {
   const [step, setStep] = useState<Step>("method");
-  const [selectedMethod, setSelectedMethod] = useState<
-    "sdk" | "otlp" | "upload" | null
-  >(null);
-  const [copied, setCopied] = useState(false);
+  const [method, setMethod] = useState<MethodId>("sdk");
 
-  const copyCode = () => {
-    if (!selectedMethod) return;
-    navigator.clipboard.writeText(codeExamples[selectedMethod]);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const index = step === "method" ? 0 : step === "instructions" ? 1 : 2;
+  const selected = METHODS.find((item) => item.id === method) ?? METHODS[0]!;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/30">
-      <div className="mx-auto max-w-4xl px-4 py-12">
-        {/* Header */}
-        <div className="mb-12 text-center">
-          <h1 className="text-4xl font-bold text-foreground">Get Started with LeanLoop</h1>
-          <p className="mt-2 text-muted-foreground">
-            Choose how you want to integrate trace collection
+    <div className="min-h-screen bg-background">
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-hero-glow" />
+      <header className="relative z-10 mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+        <Brand href="/" />
+        <Link href="/dashboard" className="text-[12px] text-muted-foreground hover:text-foreground">
+          Skip to dashboard
+        </Link>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-3xl px-4 pb-16 pt-6 sm:px-6">
+        <div className="text-center">
+          <p className="section-label">Onboarding</p>
+          <h1 className="mt-2 font-display text-[2.4rem] leading-tight text-foreground">
+            Send your first trace.
+          </h1>
+          <p className="mx-auto mt-2 max-w-lg text-[13px] leading-relaxed text-muted-foreground">
+            Pick the integration that matches your stack. You will see the run, its spans and a
+            CPST number before the end of this page.
           </p>
         </div>
 
-        {/* Progress Steps */}
-        <div className="mb-12 flex justify-center gap-2">
-          {(["method", "instructions", "verify", "complete"] as Step[]).map(
-            (s, i) => (
-              <div key={s} className="flex items-center gap-2">
-                <div
-                  className={`h-10 w-10 rounded-full flex items-center justify-center font-medium transition-all ${
-                    step === s
-                      ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2"
-                      : (["method", "instructions", "verify", "complete"].indexOf(step) > i
-                          ? "bg-green-600 text-white"
-                          : "bg-muted text-muted-foreground")
-                  }`}
-                >
-                  {["method", "instructions", "verify", "complete"].indexOf(step) > i ? (
-                    <Check size={20} />
-                  ) : (
-                    i + 1
+        <div className="mx-auto mt-7 flex max-w-sm items-center justify-between">
+          {STEPS.map((label, stepIndex) => (
+            <div key={label} className="flex flex-1 items-center last:flex-none">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "flex h-6 w-6 items-center justify-center rounded-full border text-[10.5px] font-semibold",
+                    stepIndex < index
+                      ? "border-emerald/40 bg-emerald-soft text-emerald"
+                      : stepIndex === index
+                        ? "border-brand/50 bg-brand text-white"
+                        : "border-line bg-elevated text-subtle",
                   )}
-                </div>
-                {i < 3 && <div className="h-1 w-8 bg-muted" />}
+                >
+                  {stepIndex < index ? <Check className="h-3 w-3" /> : stepIndex + 1}
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px]",
+                    stepIndex <= index ? "text-foreground" : "text-subtle",
+                  )}
+                >
+                  {label}
+                </span>
               </div>
-            ),
-          )}
+              {stepIndex < STEPS.length - 1 && (
+                <span className="mx-3 h-px flex-1 bg-line" />
+              )}
+            </div>
+          ))}
         </div>
 
-        {/* Step 1: Choose Method */}
         {step === "method" && (
-          <div className="space-y-6">
-            <h2 className="text-2xl font-semibold text-foreground">
-              Choose your integration method
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {ingestMethods.map((method) => (
-                <button
-                  key={method.id}
-                  onClick={() => {
-                    setSelectedMethod(method.id);
-                    setStep("instructions");
-                  }}
-                  className={`rounded-lg border-2 p-6 text-left transition-all ${
-                    selectedMethod === method.id
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:border-primary/50"
-                  }`}
+          <div className="mt-8">
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {METHODS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMethod(item.id);
+                      setStep("instructions");
+                    }}
+                    className={cn(
+                      "group rounded-xl border p-4 text-left transition-colors",
+                      method === item.id
+                        ? "border-brand/50 bg-brand/10"
+                        : "border-line bg-panel hover:border-line hover:bg-elevated/50",
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-brand-200">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="text-[10px] text-subtle">{item.effort}</span>
+                    </div>
+                    <p className="mt-3 text-[12.5px] font-medium text-foreground">{item.name}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-subtle">{item.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-subtle">
+              Already ingesting?
+              <Link href="/dashboard" className="text-brand-200 hover:text-brand-100">
+                Check your dashboard →
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {step === "instructions" && (
+          <div className="mt-8 space-y-4">
+            <Card className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 px-5 py-3.5">
+                <div className="flex items-center gap-2">
+                  <Terminal className="h-3.5 w-3.5 text-subtle" />
+                  <span className="text-[12.5px] font-medium text-foreground">{selected.name}</span>
+                  <Badge>{selected.effort}</Badge>
+                </div>
+                <CopyButton value={SNIPPETS[method]} label="Copy snippet" />
+              </div>
+              <pre className="overflow-x-auto bg-[#0C0C0E] p-4 text-[11.5px] leading-[1.8] text-[#B9B1E9]">
+                <code>{SNIPPETS[method]}</code>
+              </pre>
+            </Card>
+
+            <Card className="flex items-start gap-3 p-4">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-brand/40 bg-brand/15 text-brand-200">
+                1
+              </span>
+              <div className="text-[12px] leading-relaxed text-muted-foreground">
+                Generate a key in{" "}
+                <Link href="/dashboard/settings" className="text-brand-200 hover:text-brand-100">
+                  workspace settings
+                </Link>{" "}
+                and export it as <code className="rounded bg-elevated px-1">LEANLOOP_API_KEY</code>.
+                The local API listens on{" "}
+                <code className="rounded bg-elevated px-1">http://localhost:3001</code>.
+              </div>
+            </Card>
+
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setStep("method")} className="btn flex-1 py-2.5">
+                <ArrowLeft className="h-3.5 w-3.5" /> Back
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep("done")}
+                className="btn-primary flex-1 py-2.5"
+              >
+                I sent a trace <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "done" && (
+          <div className="mt-8 space-y-4">
+            <Card className="p-7 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-emerald/30 bg-emerald-soft text-emerald">
+                <Check className="h-5 w-5" />
+              </span>
+              <h2 className="mt-4 font-display text-[1.9rem] leading-tight text-foreground">
+                You&apos;re connected.
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-[12.5px] leading-relaxed text-muted-foreground">
+                Traces appear on the overview within seconds. Detectors run after a trace is
+                assembled, so the first findings usually land on the next refresh.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <Link href="/dashboard" className="btn-primary">
+                  Open dashboard <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link href="/dashboard/settings" className="btn">
+                  API keys
+                </Link>
+              </div>
+            </Card>
+
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {[
+                "Watch CPST on the overview",
+                "Review ranked findings",
+                "Replay a fix before shipping",
+              ].map((item) => (
+                <div
+                  key={item}
+                  className="flex items-start gap-2 rounded-lg border border-line/70 bg-panel p-3 text-[11.5px] text-muted-foreground"
                 >
-                  <div className="mb-3 flex justify-between items-start">
-                    <div className="text-primary">{method.icon}</div>
-                    <span className="text-xs font-medium px-2 py-1 rounded-full bg-primary/20 text-primary">
-                      {method.complexity}
-                    </span>
-                  </div>
-                  <h3 className="font-semibold text-foreground">{method.name}</h3>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {method.description}
-                  </p>
-                </button>
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald" />
+                  {item}
+                </div>
               ))}
             </div>
           </div>
         )}
-
-        {/* Step 2: Instructions */}
-        {step === "instructions" && selectedMethod && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-semibold text-foreground">
-                {ingestMethods.find((m) => m.id === selectedMethod)?.name}
-              </h2>
-              <button
-                onClick={() => setStep("method")}
-                className="text-sm text-muted-foreground hover:text-foreground"
-              >
-                Change method
-              </button>
-            </div>
-
-            <div className="rounded-lg border border-border bg-card p-6">
-              <p className="mb-4 text-sm text-muted-foreground">
-                Copy the code below and integrate it into your application:
-              </p>
-              <div className="relative rounded-lg bg-muted p-4 font-mono text-sm">
-                <pre className="overflow-x-auto text-foreground/80">
-                  <code>{codeExamples[selectedMethod]}</code>
-                </pre>
-                <button
-                  onClick={copyCode}
-                  className="absolute right-4 top-4 rounded-lg bg-primary px-3 py-1 text-sm text-primary-foreground hover:bg-primary/90"
-                >
-                  {copied ? "✓ Copied" : "Copy"}
-                </button>
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-border bg-blue-50 dark:bg-blue-950 p-4">
-              <p className="text-sm text-blue-900 dark:text-blue-100">
-                <strong>Tip:</strong> Make sure your API key is included in the
-                Authorization header. You can find it in{" "}
-                <a href="/dashboard/settings" className="underline hover:opacity-80">
-                  Settings
-                </a>
-                .
-              </p>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setStep("method")}
-                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 font-medium text-foreground hover:bg-muted"
-              >
-                ← Back
-              </button>
-              <button
-                onClick={() => setStep("verify")}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Next <ArrowRight size={18} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 3: Verify */}
-        {step === "verify" && selectedMethod && (
-          <div className="space-y-6">
-            <h2 className="text-2xl font-semibold text-foreground">
-              Verify your integration
-            </h2>
-
-            <div className="space-y-4 rounded-lg border border-border bg-card p-6">
-              <div className="flex items-start gap-3">
-                <div className="mt-1 h-6 w-6 rounded-full bg-green-600 flex items-center justify-center text-white flex-shrink-0">
-                  <Check size={16} />
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">Integration Complete</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Your code is now sending traces to LeanLoop
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3">
-                <div className="mt-1 h-6 w-6 rounded-full bg-yellow-600 flex items-center justify-center text-white flex-shrink-0">
-                  <span className="text-xs font-bold">!</span>
-                </div>
-                <div>
-                  <p className="font-medium text-foreground">Waiting for traces...</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Run your agent and make some API calls to generate traces
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <p className="text-sm text-muted-foreground">
-                <strong>First trace expected in:</strong> 5-30 seconds
-              </p>
-              <div className="mt-3 h-2 w-full rounded-full bg-muted overflow-hidden">
-                <div className="h-full w-1/3 bg-primary animate-pulse" />
-              </div>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setStep("instructions")}
-                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 font-medium text-foreground hover:bg-muted"
-              >
-                ← Back
-              </button>
-              <button
-                onClick={() => setStep("complete")}
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Continue <ArrowRight size={18} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Step 4: Complete */}
-        {step === "complete" && (
-          <div className="space-y-6 text-center">
-            <div className="mx-auto h-16 w-16 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center">
-              <Check size={32} className="text-green-600 dark:text-green-400" />
-            </div>
-
-            <div>
-              <h2 className="text-3xl font-bold text-foreground">All set!</h2>
-              <p className="mt-2 text-muted-foreground">
-                Your traces are now being collected and analyzed by LeanLoop
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-border bg-card p-6 text-left space-y-3">
-              <h3 className="font-semibold text-foreground">What's next?</h3>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li className="flex gap-2">
-                  <span className="text-primary">✓</span>
-                  <span>Check your <a href="/dashboard" className="text-primary hover:underline">dashboard</a> for incoming traces</span>
-                </li>
-                <li className="flex gap-2">
-                  <span className="text-primary">✓</span>
-                  <span>Review findings and waste detection results</span>
-                </li>
-                <li className="flex gap-2">
-                  <span className="text-primary">✓</span>
-                  <span>Implement fixes from the recommendations</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="flex gap-3">
-              <a
-                href="/dashboard"
-                className="flex-1 rounded-lg border border-border bg-background px-4 py-2 font-medium text-foreground hover:bg-muted text-center"
-              >
-                View Dashboard
-              </a>
-              <a
-                href="/dashboard/settings"
-                className="flex-1 flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Go to Settings <ArrowRight size={18} />
-              </a>
-            </div>
-          </div>
-        )}
-      </div>
+      </main>
     </div>
   );
 }

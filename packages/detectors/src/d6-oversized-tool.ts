@@ -22,7 +22,7 @@ export function detect(trace: TraceGraph, config: D6Config = defaultConfig): Det
 
   // Find tool/retrieval spans with oversized results
   for (let i = 0; i < trace.spans.length; i++) {
-    const span = trace.spans[i];
+    const span = trace.spans[i]!;
 
     if ((span.kind !== "tool" && span.kind !== "retrieval") || !span.resultTokens) continue;
     if (span.resultTokens <= config.maxResultTokens) continue;
@@ -43,7 +43,7 @@ export function detect(trace: TraceGraph, config: D6Config = defaultConfig): Det
     // Count how many LLM spans after this tool use the result in context
     let futureSpansUsingResult = 0;
     for (let j = i + 1; j < trace.spans.length; j++) {
-      const s = trace.spans[j];
+      const s = trace.spans[j]!;
       if (s.kind === "llm") {
         futureSpansUsingResult++;
       }

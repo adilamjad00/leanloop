@@ -1,116 +1,97 @@
-import { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
+import { Brand } from "@/components/brand";
 
-export const metadata: Metadata = {
-  title: "LeanLoop Documentation",
-  description: "Complete guide to LeanLoop AI agent optimization platform",
-};
+const SECTIONS = [
+  {
+    title: "Getting started",
+    links: [
+      { label: "Introduction", href: "/docs" },
+      { label: "Quickstart", href: "/docs/quickstart" },
+    ],
+  },
+  {
+    title: "Integration",
+    links: [
+      { label: "TypeScript SDK", href: "/docs/sdk" },
+      { label: "REST ingestion", href: "/docs/quickstart" },
+    ],
+  },
+  {
+    title: "Detectors",
+    links: [{ label: "Detector catalogue", href: "/docs/detectors" }],
+  },
+  {
+    title: "Trust",
+    links: [
+      { label: "Security", href: "/docs/security" },
+      { label: "Privacy", href: "/docs/privacy" },
+    ],
+  },
+];
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
-      <div className="flex gap-8 max-w-7xl mx-auto px-4 py-8">
-        {/* Sidebar Navigation */}
-        <aside className="hidden md:flex flex-col w-64 border-r border-border pr-8">
-          <nav className="space-y-4 sticky top-8">
-            <div>
-              <h3 className="font-semibold text-sm mb-2">Getting Started</h3>
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                <li>
-                  <a href="/docs" className="hover:text-foreground">
-                    Introduction
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/quickstart" className="hover:text-foreground">
-                    Quickstart
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/installation" className="hover:text-foreground">
-                    Installation
-                  </a>
-                </li>
-              </ul>
-            </div>
+      <header className="sticky top-0 z-40 border-b border-line/60 bg-background/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-4">
+            <Brand href="/" />
+            <span className="hidden text-[11.5px] text-subtle sm:block">Documentation</span>
+          </div>
+          <nav className="flex items-center gap-2">
+            <Link href="/dashboard" className="btn">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Dashboard
+            </Link>
+            <Link href="/dashboard/settings" className="btn hidden sm:inline-flex">
+              API keys <ExternalLink className="h-3 w-3" />
+            </Link>
+          </nav>
+        </div>
+      </header>
 
-            <div>
-              <h3 className="font-semibold text-sm mb-2">Integration</h3>
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                <li>
-                  <a href="/docs/sdk" className="hover:text-foreground">
-                    TypeScript SDK
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/otlp" className="hover:text-foreground">
-                    OpenTelemetry
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/api" className="hover:text-foreground">
-                    REST API
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/cli" className="hover:text-foreground">
-                    CLI Tool
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-sm mb-2">Detectors</h3>
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                <li>
-                  <a href="/docs/detectors" className="hover:text-foreground">
-                    Overview
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/detectors/d1-loop" className="hover:text-foreground">
-                    D1: Loops
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/detectors/d2-redundant" className="hover:text-foreground">
-                    D2: Redundancy
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/detectors/d3-caching" className="hover:text-foreground">
-                    D3: Caching
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="font-semibold text-sm mb-2">Privacy & Security</h3>
-              <ul className="space-y-1 text-sm text-muted-foreground">
-                <li>
-                  <a href="/docs/privacy" className="hover:text-foreground">
-                    Privacy Policy
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/security" className="hover:text-foreground">
-                    Security
-                  </a>
-                </li>
-                <li>
-                  <a href="/docs/data-retention" className="hover:text-foreground">
-                    Data Retention
-                  </a>
-                </li>
-              </ul>
-            </div>
+      <div className="mx-auto flex max-w-6xl gap-8 px-4 py-9 sm:px-6">
+        <aside className="hidden w-52 shrink-0 md:block">
+          <nav className="sticky top-24 space-y-6">
+            {SECTIONS.map((section) => (
+              <div key={section.title}>
+                <p className="section-label">{section.title}</p>
+                <ul className="mt-2 space-y-0.5">
+                  {section.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="block rounded-md px-2 py-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-elevated hover:text-foreground"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </nav>
         </aside>
 
-        {/* Main Content */}
-        <main className="flex-1 prose prose-sm dark:prose-invert max-w-none">{children}</main>
+        <main className="docs-content min-w-0 flex-1">{children}</main>
       </div>
+
+      <footer className="border-t border-line/60">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-[11px] text-subtle sm:px-6">
+          <span className="flex items-center gap-1.5">
+            <BookOpen className="h-3 w-3" /> LeanLoop documentation
+          </span>
+          <div className="flex gap-4">
+            <Link href="/docs/security" className="hover:text-muted-foreground">
+              Security
+            </Link>
+            <Link href="/docs/privacy" className="hover:text-muted-foreground">
+              Privacy
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

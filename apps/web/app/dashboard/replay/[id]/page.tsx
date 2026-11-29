@@ -1,242 +1,148 @@
-"use client";
+import Link from "next/link";
+import { ArrowLeft, FlaskConical } from "lucide-react";
+import { Badge, Card, EmptyState } from "@/components/ui";
+import { getReplayExperiment, getWorkspaceContext } from "@/lib/data";
+import { formatRelative, formatUsd } from "@/lib/format";
 
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from "recharts";
-import { Download, Copy, CheckCircle } from "lucide-react";
-import { useState } from "react";
+export const dynamic = "force-dynamic";
 
-interface ExperimentResult {
-  verdict: "pass" | "fail" | "inconclusive";
-  confidence: number;
-  wins: number;
-  ties: number;
-  losses: number;
-  originalCost: number;
-  patchedCost: number;
-  costReduction: number;
-  originalTokens: number;
-  patchedTokens: number;
-  latencyDeltaMs: number;
-  samples: number;
-}
+export default async function ReplayExperimentPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const workspace = await getWorkspaceContext();
+  const { id } = await params;
+  const detail = workspace ? await getReplayExperiment(workspace.workspaceId, id) : null;
 
-const mockData: ExperimentResult = {
-  verdict: "pass",
-  confidence: 92.5,
-  wins: 8,
-  ties: 1,
-  losses: 1,
-  originalCost: 2.45,
-  patchedCost: 0.89,
-  costReduction: 63.7,
-  originalTokens: 8432,
-  patchedTokens: 2891,
-  latencyDeltaMs: -125,
-  samples: 10,
-};
-
-const chartData = [
-  { name: "Sample 1", original: 0.245, patched: 0.089 },
-  { name: "Sample 2", original: 0.218, patched: 0.075 },
-  { name: "Sample 3", original: 0.267, patched: 0.098 },
-  { name: "Sample 4", original: 0.241, patched: 0.083 },
-  { name: "Sample 5", original: 0.255, patched: 0.091 },
-  { name: "Sample 6", original: 0.238, patched: 0.082 },
-  { name: "Sample 7", original: 0.263, patched: 0.092 },
-  { name: "Sample 8", original: 0.249, patched: 0.087 },
-  { name: "Sample 9", original: 0.244, patched: 0.085 },
-  { name: "Sample 10", original: 0.252, patched: 0.089 },
-];
-
-export default function ExperimentDetailPage() {
-  const [copied, setCopied] = useState(false);
-
-  const copyResult = () => {
-    navigator.clipboard.writeText(
-      `Experiment Results:\nVerdict: ${mockData.verdict}\nConfidence: ${mockData.confidence}%\nCost Savings: ${mockData.costReduction.toFixed(1)}%`,
+  if (!detail) {
+    return (
+      <div className="space-y-5">
+        <Link href="/dashboard/replay" className="inline-flex items-center gap-1.5 text-[11.5px] text-subtle hover:text-muted-foreground">
+          <ArrowLeft className="h-3.5 w-3.5" /> Replay lab
+        </Link>
+        <Card className="p-8">
+          <EmptyState
+            icon={<FlaskConical className="h-7 w-7" />}
+            title="Experiment not found"
+            description="This replay experiment does not exist in the selected workspace."
+            action={
+              <Link href="/dashboard/replay" className="btn-primary">
+                Back to replay lab
+              </Link>
+            }
+          />
+        </Card>
+      </div>
     );
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  }
+
+  const { experiment, pairs } = detail;
+  const recipe = experiment.fixRecipe as { summary?: string; steps?: string[] } | null;
+  const savings = Number(experiment.originalCostUsd ?? 0) - Number(experiment.candidateCostUsd ?? 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between">
+    <div className="space-y-5">
+      <Link href="/dashboard/replay" className="inline-flex items-center gap-1.5 text-[11.5px] text-subtle hover:text-muted-foreground">
+        <ArrowLeft className="h-3.5 w-3.5" /> Replay lab
+      </Link>
+
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Experiment Results</h1>
-          <p className="mt-2 text-muted-foreground">
-            Loop detection patch test on sample traces
+          <p className="section-label">Replay experiment</p>
+          <h1 className="display-lg mt-1.5">{experiment.judgeModel} judge</h1>
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+            {experiment.sampleSize} samples · created {formatRelative(experiment.createdAt)} · budget{" "}
+            {formatUsd(Number(experiment.budgetUsd ?? 0), { decimals: 2 })}
           </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={copyResult}
-            className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 font-medium text-foreground hover:bg-muted"
-          >
-            <Copy size={18} />
-            {copied ? "Copied!" : "Copy"}
-          </button>
-          <button className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 font-medium text-foreground hover:bg-muted">
-            <Download size={18} />
-            Export
-          </button>
+        <div className="flex items-center gap-2">
+          <Badge tone={experiment.status === "completed" ? "emerald" : "amber"}>
+            {experiment.status}
+          </Badge>
+          {experiment.verdict && (
+            <Badge tone={experiment.verdict === "pass" ? "emerald" : experiment.verdict === "fail" ? "danger" : "neutral"}>
+              {experiment.verdict}
+            </Badge>
+          )}
         </div>
+      </header>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="p-4">
+          <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Original cost</p>
+          <p className="mt-2 text-[21px] font-semibold tabular-nums text-foreground">
+            {formatUsd(Number(experiment.originalCostUsd ?? 0), { decimals: 4 })}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Candidate cost</p>
+          <p className="mt-2 text-[21px] font-semibold tabular-nums text-foreground">
+            {formatUsd(Number(experiment.candidateCostUsd ?? 0), { decimals: 4 })}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Delta</p>
+          <p className={`mt-2 text-[21px] font-semibold tabular-nums ${savings >= 0 ? "text-emerald" : "text-danger"}`}>
+            {savings >= 0 ? "+" : "−"}
+            {formatUsd(Math.abs(savings), { decimals: 4 })}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Win / tie / loss</p>
+          <p className="mt-2 text-[21px] font-semibold tabular-nums text-foreground">
+            {experiment.win} / {experiment.tie} / {experiment.loss}
+          </p>
+        </Card>
       </div>
 
-      {/* Verdict */}
-      <div className="rounded-lg border-2 border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 p-6">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <CheckCircle size={32} className="text-green-600" />
-            <div>
-              <h2 className="text-2xl font-bold text-green-900 dark:text-green-100">
-                Patch Passes Test
-              </h2>
-              <p className="mt-1 text-sm text-green-800 dark:text-green-200">
-                {mockData.confidence}% confidence this patch improves performance
-              </p>
-            </div>
+      <Card className="p-5">
+        <h2 className="text-[14px] font-semibold text-foreground">Fix recipe under test</h2>
+        <p className="mt-2 text-[12.5px] text-muted-foreground">
+          {recipe?.summary ?? "No summary recorded for this recipe."}
+        </p>
+        {recipe?.steps && recipe.steps.length > 0 && (
+          <ol className="mt-3 space-y-2">
+            {recipe.steps.map((step, index) => (
+              <li key={step} className="flex gap-2 text-[12px] leading-relaxed text-muted-foreground">
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-elevated text-[9.5px] font-semibold text-brand-200">
+                  {index + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-line/70 px-5 py-4">
+          <h2 className="text-[14px] font-semibold text-foreground">Sampled pairs</h2>
+          <p className="mt-0.5 text-[11.5px] text-subtle">
+            {pairs.length} of {experiment.sampleSize} samples recorded
+          </p>
+        </div>
+        {pairs.length === 0 ? (
+          <p className="px-5 py-10 text-center text-[12.5px] text-subtle">
+            No sampled pairs were stored for this experiment.
+          </p>
+        ) : (
+          <div className="divide-y divide-line/50">
+            {pairs.map((pair) => (
+              <div key={pair.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-[12px]">
+                <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">
+                  {pair.traceId} / {pair.spanId}
+                </code>
+                <span className="text-subtle">
+                  {formatUsd(Number(pair.originalCostUsd ?? 0), { decimals: 4 })} →{" "}
+                  {formatUsd(Number(pair.candidateCostUsd ?? 0), { decimals: 4 })}
+                </span>
+                {pair.judgeResult && <Badge>{pair.judgeResult}</Badge>}
+              </div>
+            ))}
           </div>
-          <div className="text-right">
-            <p className="text-lg font-bold text-green-600 dark:text-green-400">
-              {mockData.costReduction.toFixed(1)}%
-            </p>
-            <p className="text-xs text-green-700 dark:text-green-300">cost reduction</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Key Metrics */}
-      <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Wins</p>
-          <p className="mt-2 text-3xl font-bold text-green-600">{mockData.wins}</p>
-          <p className="text-xs text-muted-foreground mt-1">out of {mockData.samples}</p>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Cost Savings</p>
-          <p className="mt-2 text-3xl font-bold text-foreground">
-            ${(mockData.originalCost - mockData.patchedCost).toFixed(3)}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">per trace</p>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Token Reduction</p>
-          <p className="mt-2 text-3xl font-bold text-foreground">
-            {Math.round(
-              ((mockData.originalTokens - mockData.patchedTokens) / mockData.originalTokens) * 100,
-            )}
-            %
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">
-            {mockData.originalTokens.toLocaleString()} → {mockData.patchedTokens.toLocaleString()}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Latency</p>
-          <p className="mt-2 text-3xl font-bold text-foreground">
-            {mockData.latencyDeltaMs}ms
-          </p>
-          <p className="text-xs text-green-600 dark:text-green-400 mt-1">faster</p>
-        </div>
-      </div>
-
-      {/* Cost Comparison Chart */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground mb-4">Cost per Sample</h2>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-            <XAxis dataKey="name" tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }} />
-            <YAxis tick={{ fill: "var(--color-muted-foreground)", fontSize: 12 }} />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: "var(--color-card)",
-                border: "1px solid var(--color-border)",
-                borderRadius: "0.5rem",
-              }}
-            />
-            <Legend />
-            <Bar dataKey="original" fill="#ef4444" name="Original" />
-            <Bar dataKey="patched" fill="#22c55e" name="Patched" />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Outcome Distribution */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Better Outcomes</p>
-          <div className="mt-3 flex items-center gap-2">
-            <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full bg-green-600"
-                style={{ width: `${(mockData.wins / mockData.samples) * 100}%` }}
-              />
-            </div>
-            <span className="text-lg font-bold text-green-600">{mockData.wins}</span>
-          </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Equal Outcomes</p>
-          <div className="mt-3 flex items-center gap-2">
-            <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full bg-yellow-600"
-                style={{ width: `${(mockData.ties / mockData.samples) * 100}%` }}
-              />
-            </div>
-            <span className="text-lg font-bold text-yellow-600">{mockData.ties}</span>
-          </div>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Worse Outcomes</p>
-          <div className="mt-3 flex items-center gap-2">
-            <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full bg-red-600"
-                style={{ width: `${(mockData.losses / mockData.samples) * 100}%` }}
-              />
-            </div>
-            <span className="text-lg font-bold text-red-600">{mockData.losses}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Recommendation */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground mb-3">Recommendation</h2>
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            This patch shows strong results on the test set. Based on the {mockData.samples} samples:
-          </p>
-          <ul className="space-y-2 text-sm text-muted-foreground list-inside list-disc">
-            <li>
-              Cost reduced by an average of {mockData.costReduction.toFixed(1)}% per trace
-            </li>
-            <li>
-              {mockData.wins} out of {mockData.samples} samples showed improvement
-            </li>
-            <li>
-              Monthly savings estimated at $
-              {((mockData.originalCost - mockData.patchedCost) * 30).toFixed(2)}
-            </li>
-            <li>No regressions detected in latency or output quality</li>
-          </ul>
-          <p className="text-sm text-foreground font-medium pt-2">
-            ✓ Safe to apply to production
-          </p>
-        </div>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="flex gap-3">
-        <button className="flex-1 rounded-lg border border-border bg-background px-4 py-2 font-medium text-foreground hover:bg-muted">
-          Back to Experiments
-        </button>
-        <button className="flex-1 rounded-lg bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">
-          Apply Patch to Production
-        </button>
-      </div>
+        )}
+      </Card>
     </div>
   );
 }

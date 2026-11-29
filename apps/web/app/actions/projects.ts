@@ -1,7 +1,6 @@
 "use server";
 
 import { createRepos } from "@leanloop/db";
-import { headers } from "next/headers";
 import { z } from "zod";
 
 const createProjectSchema = z.object({

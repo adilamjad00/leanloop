@@ -64,6 +64,16 @@ export {
 } from "./pricing/cost";
 export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize";
 
+// Billing
+export {
+  plans,
+  getPlan,
+  calculateMonthlyCost,
+  estimateMonthlyBill,
+  type BillingPlan,
+  type BillingPlanId,
+} from "./billing/plans";
+
 // Redaction
 export {
   redactText,

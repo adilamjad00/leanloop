@@ -1,167 +1,251 @@
-import { Clock, TrendingDown } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, CheckCircle2, Search, Timer, TriangleAlert, Workflow } from "lucide-react";
+import { Badge, Card, EmptyState } from "@/components/ui";
+import { getTaskTypes, getTraces, getWorkspaceContext } from "@/lib/data";
+import {
+  formatDuration,
+  formatNumber,
+  formatRelative,
+  formatUsd,
+  titleCase,
+} from "@/lib/format";
 
-interface Trace {
-  id: string;
-  traceId: string;
-  taskType: string;
-  cost: number;
-  spanCount: number;
-  outcome: "success" | "failure" | "unknown";
-  timestamp: string;
-  models: string[];
-}
+export const dynamic = "force-dynamic";
 
-const mockTraces: Trace[] = [
-  {
-    id: "t1",
-    traceId: "trace-abc123",
-    taskType: "search",
-    cost: 0.042,
-    spanCount: 12,
-    outcome: "success",
-    timestamp: "2 minutes ago",
-    models: ["gpt-4", "gpt-3.5-turbo"],
-  },
-  {
-    id: "t2",
-    traceId: "trace-def456",
-    taskType: "summarize",
-    cost: 0.035,
-    spanCount: 8,
-    outcome: "success",
-    timestamp: "15 minutes ago",
-    models: ["claude-3-opus"],
-  },
-  {
-    id: "t3",
-    traceId: "trace-ghi789",
-    taskType: "classify",
-    cost: 0.028,
-    spanCount: 5,
-    outcome: "failure",
-    timestamp: "1 hour ago",
-    models: ["gpt-4"],
-  },
-  {
-    id: "t4",
-    traceId: "trace-jkl012",
-    taskType: "search",
-    cost: 0.051,
-    spanCount: 18,
-    outcome: "success",
-    timestamp: "2 hours ago",
-    models: ["gpt-4", "gpt-3.5-turbo", "retriever"],
-  },
-];
-
-function getOutcomeBadge(outcome: string) {
-  switch (outcome) {
-    case "success":
-      return (
-        <span className="inline-flex items-center rounded-full bg-green-50 dark:bg-green-950 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-400">
-          ✓ Success
-        </span>
-      );
-    case "failure":
-      return (
-        <span className="inline-flex items-center rounded-full bg-red-50 dark:bg-red-950 px-2 py-1 text-xs font-medium text-red-700 dark:text-red-400">
-          ✗ Failed
-        </span>
-      );
-    default:
-      return (
-        <span className="inline-flex items-center rounded-full bg-gray-50 dark:bg-gray-950 px-2 py-1 text-xs font-medium text-gray-700 dark:text-gray-400">
-          ? Unknown
-        </span>
-      );
-  }
-}
-
-export default function TracesPage() {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Traces</h1>
-        <p className="mt-2 text-muted-foreground">
-          View individual agent execution traces with span details
-        </p>
-      </div>
-
-      {/* Filter bar */}
-      <div className="flex gap-2">
-        <input
-          type="text"
-          placeholder="Search trace ID..."
-          className="flex-1 rounded-lg border border-input bg-background px-4 py-2 text-sm placeholder-muted-foreground hover:bg-muted"
+export default async function TracesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ search?: string; task?: string; outcome?: string }>;
+}) {
+  const workspace = await getWorkspaceContext();
+  if (!workspace) {
+    return (
+      <Card className="p-8">
+        <EmptyState
+          icon={<Workflow className="h-7 w-7" />}
+          title="No workspace yet"
+          description="Create a workspace and ingest your first trace to inspect agent runs here."
+          action={
+            <Link href="/dashboard/settings" className="btn-primary">
+              Open settings
+            </Link>
+          }
         />
-        <select className="rounded-lg border border-input bg-background px-4 py-2 text-sm hover:bg-muted">
-          <option>All Task Types</option>
-          <option>Search</option>
-          <option>Summarize</option>
-          <option>Classify</option>
-        </select>
-      </div>
+      </Card>
+    );
+  }
 
-      {/* Traces table */}
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Trace ID</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Task Type</th>
-              <th className="px-4 py-3 text-center font-medium text-muted-foreground">Spans</th>
-              <th className="px-4 py-3 text-center font-medium text-muted-foreground">Outcome</th>
-              <th className="px-4 py-3 text-right font-medium text-muted-foreground">Cost</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mockTraces.map((trace) => (
-              <tr
-                key={trace.id}
-                className="border-b border-border hover:bg-muted/50 transition-colors"
-              >
-                <td className="px-4 py-3">
-                  <a
-                    href={`/dashboard/traces/${trace.id}`}
-                    className="font-mono text-primary hover:underline"
-                  >
-                    {trace.traceId}
-                  </a>
-                </td>
-                <td className="px-4 py-3 capitalize text-foreground">{trace.taskType}</td>
-                <td className="px-4 py-3 text-center text-foreground">{trace.spanCount}</td>
-                <td className="px-4 py-3 text-center">{getOutcomeBadge(trace.outcome)}</td>
-                <td className="px-4 py-3 text-right font-medium text-foreground">
-                  ${trace.cost.toFixed(3)}
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{trace.timestamp}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+  const params = await searchParams;
+  const search = params.search?.trim() ?? "";
+  const task = params.task ?? "all";
+  const outcome = params.outcome ?? "all";
 
-      {/* Pagination */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">
-          Showing <strong>4</strong> of <strong>1,245</strong> traces
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="rounded-lg border border-input bg-background px-4 py-2 text-sm hover:bg-muted"
-          >
-            ← Previous
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-input bg-background px-4 py-2 text-sm hover:bg-muted"
-          >
-            Next →
-          </button>
+  const [traces, taskTypes] = await Promise.all([
+    getTraces(workspace.workspaceId, {
+      search: search || undefined,
+      taskType: task,
+      outcome,
+      limit: 60,
+    }),
+    getTaskTypes(workspace.workspaceId),
+  ]);
+
+  const totalCost = traces.reduce((acc, trace) => acc + trace.totalCostUsd, 0);
+  const failures = traces.filter((trace) => trace.outcome === "failure").length;
+  const durations = traces.filter((trace) => trace.durationMs).map((trace) => trace.durationMs!);
+  const avgDuration = durations.length
+    ? durations.reduce((acc, value) => acc + value, 0) / durations.length
+    : 0;
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="section-label">Observability</p>
+          <h1 className="display-lg mt-1.5">Traces</h1>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            Every agent run with its spans, tokens, outcome and cost.
+          </p>
         </div>
+      </header>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Card className="flex items-center gap-3 p-4">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-elevated text-brand-200">
+            <Workflow className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Runs in view</p>
+            <p className="text-[20px] font-semibold leading-tight tabular-nums text-foreground">
+              {formatNumber(traces.length)}
+            </p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3 p-4">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-elevated text-cyan">
+            <Timer className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Avg duration</p>
+            <p className="text-[20px] font-semibold leading-tight tabular-nums text-foreground">
+              {formatDuration(avgDuration)}
+            </p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3 p-4">
+          <span
+            className={`flex h-9 w-9 items-center justify-center rounded-lg border ${
+              failures > 0
+                ? "border-danger/30 bg-danger-soft text-danger"
+                : "border-emerald/30 bg-emerald-soft text-emerald"
+            }`}
+          >
+            {failures > 0 ? <TriangleAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+          </span>
+          <div>
+            <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Failures / spend</p>
+            <p className="text-[20px] font-semibold leading-tight tabular-nums text-foreground">
+              {failures} · {formatUsd(totalCost, { decimals: 2 })}
+            </p>
+          </div>
+        </Card>
       </div>
+
+      <Card className="overflow-hidden">
+        <form
+          method="get"
+          className="flex flex-wrap items-center gap-2 border-b border-line/70 p-3"
+        >
+          <div className="relative min-w-[220px] flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle" />
+            <input
+              type="search"
+              name="search"
+              defaultValue={search}
+              placeholder="Search trace ID or agent name…"
+              className="input py-1.5 pl-8 text-[12px]"
+            />
+          </div>
+
+          <select
+            name="task"
+            defaultValue={task}
+            className="rounded-md border border-line bg-surface px-2 py-1.5 text-[12px] text-muted-foreground focus:border-brand/70 focus:outline-none"
+          >
+            <option value="all">All task types</option>
+            {taskTypes.map((type) => (
+              <option key={type} value={type}>
+                {titleCase(type)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            name="outcome"
+            defaultValue={outcome}
+            className="rounded-md border border-line bg-surface px-2 py-1.5 text-[12px] text-muted-foreground focus:border-brand/70 focus:outline-none"
+          >
+            <option value="all">Any outcome</option>
+            <option value="success">Success</option>
+            <option value="failure">Failure</option>
+            <option value="unknown">Unknown</option>
+          </select>
+
+          <button type="submit" className="btn px-3 py-1.5 text-[12px]">
+            Filter
+          </button>
+          {(search || task !== "all" || outcome !== "all") && (
+            <Link href="/dashboard/traces" className="btn-ghost px-2 py-1.5 text-[12px]">
+              Reset
+            </Link>
+          )}
+        </form>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-line/70 bg-surface/60 text-[10.5px] uppercase tracking-[0.08em] text-subtle">
+                <th className="px-5 py-2.5 font-medium">Trace</th>
+                <th className="px-3 py-2.5 font-medium">Task</th>
+                <th className="px-3 py-2.5 font-medium">Outcome</th>
+                <th className="px-3 py-2.5 text-right font-medium">Spans</th>
+                <th className="px-3 py-2.5 text-right font-medium">Duration</th>
+                <th className="px-3 py-2.5 text-right font-medium">Cost</th>
+                <th className="px-5 py-2.5 text-right font-medium">When</th>
+              </tr>
+            </thead>
+            <tbody>
+              {traces.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-14 text-center">
+                    <p className="text-[13px] text-muted-foreground">No traces match these filters.</p>
+                    <Link href="/docs/quickstart" className="mt-2 inline-block text-[12px] text-brand-200">
+                      Send a test trace →
+                    </Link>
+                  </td>
+                </tr>
+              ) : (
+                traces.map((trace) => (
+                  <tr
+                    key={trace.id}
+                    className="group border-b border-line/50 text-[12.5px] transition-colors hover:bg-elevated/40"
+                  >
+                    <td className="px-5 py-3">
+                      <Link
+                        href={`/dashboard/traces/${encodeURIComponent(trace.traceId)}`}
+                        className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-brand-200 hover:text-brand-100"
+                      >
+                        {trace.traceId.length > 22
+                          ? `${trace.traceId.slice(0, 22)}…`
+                          : trace.traceId}
+                        <ArrowUpRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                      </Link>
+                      <p className="mt-0.5 text-[10.5px] text-subtle">
+                        {trace.agentName ?? "Unassigned agent"}
+                      </p>
+                    </td>
+                    <td className="px-3 py-3 text-muted-foreground">
+                      {titleCase(trace.taskType ?? "unclassified")}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge
+                        tone={
+                          trace.outcome === "failure"
+                            ? "danger"
+                            : trace.outcome === "success"
+                              ? "emerald"
+                              : "neutral"
+                        }
+                      >
+                        {trace.outcome ?? "unknown"}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums text-muted-foreground">
+                      {trace.spanCount}
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums text-muted-foreground">
+                      {formatDuration(trace.durationMs ?? 0)}
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums text-foreground">
+                      {formatUsd(trace.totalCostUsd, { decimals: 4 })}
+                    </td>
+                    <td className="px-5 py-3 text-right text-subtle">
+                      {formatRelative(trace.firstSeenAt)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-line/70 px-5 py-3 text-[11.5px] text-subtle">
+          <span>
+            Showing {traces.length} of {formatNumber(traces.length)} loaded runs
+          </span>
+          <span>Newest first · UTC</span>
+        </div>
+      </Card>
     </div>
   );
 }

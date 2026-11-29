@@ -1,167 +1,302 @@
-"use client";
+import Link from "next/link";
+import {
+  Blocks,
+  CheckCircle2,
+  Database,
+  ExternalLink,
+  KeyRound,
+  ShieldAlert,
+  Terminal,
+} from "lucide-react";
+import { Badge, Card, EmptyState, Meter } from "@/components/ui";
+import { ApiKeyForm, ProjectForm } from "@/components/settings-panels";
+import { CopyButton } from "@/components/copy-button";
+import { revokeApiKeyAction } from "@/app/actions/workspace";
+import {
+  getApiKeys,
+  getProjects,
+  getUsageSummary,
+  getWorkspaceContext,
+} from "@/lib/data";
+import { formatNumber, formatRelative, titleCase } from "@/lib/format";
 
-import { createApiKey, listApiKeys } from "@/app/actions/api-keys";
-import { createProject, listProjects } from "@/app/actions/projects";
-import { useSession } from "@/lib/auth-client";
-import { useState } from "react";
+export const dynamic = "force-dynamic";
 
-export default function SettingsPage() {
-  const { data: session } = useSession();
-  const [tab, setTab] = useState<"projects" | "keys">("projects");
-  const [projectName, setProjectName] = useState("");
-  const [projects, setProjects] = useState<any[]>([]);
-  const [apiKeys, setApiKeys] = useState<any[]>([]);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+const INGEST_SNIPPET = `curl -X POST http://localhost:3001/v1/ingest \\
+  -H "Authorization: Bearer $LEANLOOP_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "traceId": "run_01",
+    "taskType": "support_triage",
+    "outcome": "success",
+    "spans": [{
+      "spanId": "s1",
+      "name": "gpt-4o-mini completion",
+      "kind": "llm",
+      "model": "gpt-4o-mini",
+      "inputTokens": 1840,
+      "outputTokens": 220,
+      "costUsd": 0.0041,
+      "startTime": "2026-11-10T09:00:00Z",
+      "endTime": "2026-11-10T09:00:02Z"
+    }]
+  }'`;
 
-  const handleCreateProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session?.user) return;
+export default async function SettingsPage() {
+  const workspace = await getWorkspaceContext();
+  if (!workspace) {
+    return (
+      <Card className="p-8">
+        <EmptyState
+          icon={<Database className="h-7 w-7" />}
+          title="No workspace configured"
+          description="Run the migrations and demo seed, or create a workspace, then return here to generate API keys."
+          action={
+            <Link href="/docs/quickstart" className="btn-primary">
+              Read the quickstart
+            </Link>
+          }
+        />
+      </Card>
+    );
+  }
 
-    // TODO: Get workspaceId from session
-    // const result = await createProject(workspaceId, {
-    //   name: projectName,
-    //   slug: projectName.toLowerCase().replace(/\s+/g, "-"),
-    // });
+  const [projects, keys, usage] = await Promise.all([
+    getProjects(workspace.workspaceId),
+    getApiKeys(workspace.workspaceId),
+    getUsageSummary(workspace.workspaceId, workspace.spanQuotaMonthly),
+  ]);
 
-    setProjectName("");
-  };
-
-  const handleCreateApiKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session?.user) return;
-
-    // TODO: Get workspaceId and projectId from session/context
-    // const result = await createApiKey(workspaceId, {
-    //   name: "My API Key",
-    //   scopes: ["ingest"],
-    // });
-  };
+  const activeKeys = keys.filter((key) => !key.revokedAt);
+  const usagePercent = (usage.spanCount / Math.max(usage.quota, 1)) * 100;
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto max-w-7xl px-4 py-4">
-          <h1 className="text-2xl font-bold text-foreground">Settings</h1>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="section-label">Admin</p>
+          <h1 className="display-lg mt-1.5">Workspace settings</h1>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            Projects, credentials and ingestion for {workspace.workspaceName}.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge tone="brand">
+            <CheckCircle2 className="h-3 w-3" /> {titleCase(workspace.plan)} plan
+          </Badge>
+          <span className="chip">
+            <Blocks className="h-3 w-3" /> {projects.length} projects
+          </span>
         </div>
       </header>
 
-      {/* Main Content */}
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        {/* Tabs */}
-        <div className="flex border-b border-border mb-8">
-          <button
-            onClick={() => setTab("projects")}
-            className={`px-4 py-2 font-medium border-b-2 ${
-              tab === "projects"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Projects
-          </button>
-          <button
-            onClick={() => setTab("keys")}
-            className={`px-4 py-2 font-medium border-b-2 ${
-              tab === "keys"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            API Keys
-          </button>
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-[14px] font-semibold text-foreground">Workspace</h2>
+            <p className="mt-1 text-[12px] text-subtle">
+              Identifiers used by the API and the SDK.
+            </p>
+          </div>
+          <Badge>{workspace.slug}</Badge>
         </div>
 
-        {tab === "projects" && (
-          <div className="space-y-8">
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-foreground">Create Project</h2>
-              <form onSubmit={handleCreateProject} className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="project-name"
-                    className="block text-sm font-medium text-foreground mb-2"
-                  >
-                    Project Name
-                  </label>
-                  <input
-                    id="project-name"
-                    type="text"
-                    value={projectName}
-                    onChange={(e) => setProjectName(e.target.value)}
-                    placeholder="My AI Agent"
-                    className="w-full rounded-md border border-input bg-background px-4 py-2 text-sm placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-md bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-                >
-                  Create Project
-                </button>
-              </form>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-line/70 bg-surface px-3.5 py-3">
+            <p className="text-[10px] uppercase tracking-[0.1em] text-subtle">Workspace ID</p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <code className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground">
+                {workspace.workspaceId}
+              </code>
+              <CopyButton value={workspace.workspaceId} />
             </div>
+          </div>
+          <div className="rounded-lg border border-line/70 bg-surface px-3.5 py-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] uppercase tracking-[0.1em] text-subtle">Span usage</p>
+              <p className="text-[10.5px] tabular-nums text-muted-foreground">
+                {formatNumber(usage.spanCount)} / {formatNumber(usage.quota)}
+              </p>
+            </div>
+            <div className="mt-2.5">
+              <Meter value={usagePercent} tone={usagePercent > 85 ? "amber" : "brand"} />
+            </div>
+          </div>
+        </div>
+      </Card>
 
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-foreground">Your Projects</h2>
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[14px] font-semibold text-foreground">Projects</h2>
+            <p className="mt-1 text-[12px] text-subtle">
+              Each project has its own ingest key, retention and detector configuration.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <ProjectForm />
+        </div>
+
+        <div className="mt-4 overflow-hidden rounded-lg border border-line/70">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-line/60 bg-surface/60 text-[10px] uppercase tracking-[0.08em] text-subtle">
+                <th className="px-4 py-2 font-medium">Project</th>
+                <th className="px-3 py-2 font-medium">Payload</th>
+                <th className="px-3 py-2 font-medium">Created</th>
+                <th className="px-4 py-2 text-right font-medium">ID</th>
+              </tr>
+            </thead>
+            <tbody>
               {projects.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No projects yet</p>
+                <tr>
+                  <td colSpan={4} className="px-4 py-8 text-center text-[12px] text-subtle">
+                    No projects yet. Create one above.
+                  </td>
+                </tr>
               ) : (
-                <div className="space-y-2">
-                  {projects.map((project) => (
-                    <div key={project.id} className="rounded-lg border border-border bg-card p-4">
-                      <p className="font-medium text-foreground">{project.name}</p>
-                      <p className="text-xs text-muted-foreground">{project.slug}</p>
-                    </div>
-                  ))}
-                </div>
+                projects.map((project) => (
+                  <tr key={project.id} className="border-b border-line/40 text-[12px] last:border-0">
+                    <td className="px-4 py-3">
+                      <p className="text-foreground">{project.name}</p>
+                      <p className="font-mono text-[10.5px] text-subtle">{project.slug}</p>
+                    </td>
+                    <td className="px-3 py-3">
+                      <Badge>{project.payloadMode}</Badge>
+                    </td>
+                    <td className="px-3 py-3 text-subtle">
+                      {project.createdAt.toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <span className="inline-flex items-center gap-1.5">
+                        <code className="font-mono text-[10.5px] text-subtle">
+                          {project.id.slice(0, 8)}…
+                        </code>
+                        <CopyButton value={project.id} />
+                      </span>
+                    </td>
+                  </tr>
+                ))
               )}
-            </div>
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[14px] font-semibold text-foreground">API keys</h2>
+            <p className="mt-1 text-[12px] text-subtle">
+              Only a hash is stored. The full key is shown once at creation.
+            </p>
           </div>
-        )}
+          <span className="chip">
+            <KeyRound className="h-3 w-3" /> {activeKeys.length} active
+          </span>
+        </div>
 
-        {tab === "keys" && (
-          <div className="space-y-8">
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-foreground">Create API Key</h2>
-              <button
-                onClick={handleCreateApiKey}
-                className="rounded-md bg-primary px-6 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-              >
-                Generate New Key
-              </button>
-            </div>
+        <div className="mt-4">
+          <ApiKeyForm projects={projects.map((project) => ({ id: project.id, name: project.name }))} />
+        </div>
 
-            <div className="space-y-4">
-              <h2 className="text-lg font-semibold text-foreground">Your API Keys</h2>
-              {apiKeys.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No API keys yet</p>
-              ) : (
-                <div className="space-y-2">
-                  {apiKeys.map((key) => (
-                    <div
-                      key={key.id}
-                      className="rounded-lg border border-border bg-card p-4 flex justify-between items-start"
-                    >
-                      <div>
-                        <p className="font-medium text-foreground">{key.name}</p>
-                        <p className="text-xs text-muted-foreground font-mono">
-                          ll_live_{key.prefix}...
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs text-muted-foreground">
-                          Last used: {key.lastUsedAt || "Never"}
-                        </p>
-                        {key.revokedAt && <p className="text-xs text-destructive">Revoked</p>}
-                      </div>
+        <div className="mt-4 divide-y divide-line/50 overflow-hidden rounded-lg border border-line/70">
+          {keys.length === 0 ? (
+            <p className="px-4 py-8 text-center text-[12px] text-subtle">No API keys yet.</p>
+          ) : (
+            keys.map((key) => {
+              const project = projects.find((item) => item.id === key.projectId);
+              return (
+                <div key={key.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-[12.5px] text-foreground">{key.name}</p>
+                      {key.revokedAt ? (
+                        <Badge tone="danger">revoked</Badge>
+                      ) : (
+                        <Badge tone="emerald">active</Badge>
+                      )}
                     </div>
-                  ))}
+                    <p className="mt-0.5 font-mono text-[10.5px] text-subtle">
+                      ll_live_{key.prefix}•••• · {project?.name ?? "all projects"} ·{" "}
+                      {(key.scopes ?? []).join(", ") || "ingest"}
+                    </p>
+                  </div>
+                  <p className="text-[10.5px] text-subtle">
+                    {key.lastUsedAt ? `used ${formatRelative(key.lastUsedAt)}` : "never used"}
+                  </p>
+                  {!key.revokedAt && (
+                    <form action={revokeApiKeyAction}>
+                      <input type="hidden" name="id" value={key.id} />
+                      <button
+                        type="submit"
+                        className="rounded-md border border-line bg-elevated px-2 py-1 text-[10.5px] font-medium text-muted-foreground hover:border-danger/40 hover:text-danger"
+                      >
+                        Revoke
+                      </button>
+                    </form>
+                  )}
                 </div>
-              )}
+              );
+            })
+          )}
+        </div>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Terminal className="h-4 w-4 text-brand-200" />
+              <h2 className="text-[14px] font-semibold text-foreground">Send a trace</h2>
             </div>
+            <CopyButton value={INGEST_SNIPPET} label="Copy" />
           </div>
-        )}
+          <pre className="mt-3 overflow-x-auto rounded-lg border border-line/70 bg-[#0C0C0E] p-3.5 text-[11px] leading-relaxed text-[#B9B1E9]">
+            <code>{INGEST_SNIPPET}</code>
+          </pre>
+          <div className="mt-3 flex items-center justify-between text-[11px] text-subtle">
+            <span>Local API · port 3001</span>
+            <Link
+              href="/docs/quickstart"
+              className="inline-flex items-center gap-1 text-brand-200 hover:text-brand-100"
+            >
+              Full quickstart <ExternalLink className="h-3 w-3" />
+            </Link>
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-amber" />
+            <h2 className="text-[14px] font-semibold text-foreground">Before production</h2>
+          </div>
+          <ul className="mt-3 space-y-2.5 text-[12px] leading-relaxed text-muted-foreground">
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber" />
+              Authentication is bypassed in local development. Enable sign-in and scope actions to
+              the signed-in member before exposing this deployment.
+            </li>
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber" />
+              Set `API_KEY_PEPPER` to a long random value and keep it out of source control.
+            </li>
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber" />
+              Point `DATABASE_URL` at a managed Postgres instance with backups.
+            </li>
+            <li className="flex gap-2">
+              <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber" />
+              Billing requires Stripe keys and the `/v1/billing` webhook secret.
+            </li>
+          </ul>
+        </Card>
       </div>
     </div>
   );

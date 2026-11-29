@@ -1,101 +1,64 @@
-"use client";
-
-import { authClient } from "@/lib/auth-client";
-import { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, KeyRound, ShieldAlert } from "lucide-react";
+import { Brand } from "@/components/brand";
+import { Badge, Card } from "@/components/ui";
 
 export default function AuthPage() {
-  const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await authClient.magicLink.sendMagicLinkEmail({ email });
-    setSubmitted(true);
-  };
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-background to-muted p-4">
-      <div className="w-full max-w-md space-y-8 rounded-lg border border-border bg-card p-8 shadow-lg">
-        <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-bold text-foreground">LeanLoop</h1>
-          <p className="text-sm text-muted-foreground">Find and fix waste in AI agents</p>
-        </div>
+    <div className="flex min-h-screen flex-col bg-background">
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-hero-glow" />
+      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+        <Brand href="/" />
+        <Link href="/docs" className="text-[12px] text-muted-foreground hover:text-foreground">
+          Documentation
+        </Link>
+      </header>
 
-        {submitted ? (
-          <div className="space-y-4">
-            <div className="rounded-lg bg-green-50 dark:bg-green-950 p-4 text-center">
-              <p className="text-sm text-green-800 dark:text-green-200">
-                ✓ Check your email for a login link
-              </p>
-            </div>
-            <p className="text-xs text-muted-foreground text-center">
-              Didn't receive it? Check your spam folder or try again.
-            </p>
-            <button
-              onClick={() => {
-                setSubmitted(false);
-                setEmail("");
-              }}
-              className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-            >
-              Try Another Email
-            </button>
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-12">
+        <Card className="w-full max-w-md p-7">
+          <div className="flex items-center justify-between">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-elevated text-brand-200">
+              <KeyRound className="h-4.5 w-4.5" />
+            </span>
+            <Badge tone="amber">
+              <ShieldAlert className="h-3 w-3" /> Not configured
+            </Badge>
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor="email" className="block text-sm font-medium text-foreground">
-                Email Address
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                className="w-full rounded-md border border-input bg-background px-4 py-2 text-sm placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
 
-            <button
-              type="submit"
-              disabled={!email}
-              className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Send Magic Link
-            </button>
-          </form>
-        )}
+          <h1 className="mt-5 font-display text-[2rem] leading-tight text-foreground">
+            Sign in to LeanLoop
+          </h1>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
+            Authentication is disabled in this local build. The dashboard is open so you can test the
+            product; production requests still require a valid session cookie.
+          </p>
 
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-border" />
+          <div className="mt-5 rounded-lg border border-amber/25 bg-amber-soft p-3.5 text-[11.5px] leading-relaxed text-amber">
+            To enable real sign-in, configure a compatible Better Auth version,{" "}
+            <code className="rounded bg-black/20 px-1">BETTER_AUTH_SECRET</code> and a transactional
+            email provider. See the deployment checklist in the docs.
           </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-card px-2 text-muted-foreground">Or continue with</span>
+
+          <Link href="/dashboard" className="btn-primary mt-5 w-full py-2.5">
+            Continue to the demo workspace
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+
+          <div className="mt-3 flex items-center justify-center gap-3 text-[11px] text-subtle">
+            <Link href="/docs/security" className="hover:text-muted-foreground">
+              Security model
+            </Link>
+            <span className="text-line">·</span>
+            <Link href="/docs/quickstart" className="hover:text-muted-foreground">
+              Local setup
+            </Link>
           </div>
-        </div>
+        </Card>
+      </main>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => authClient.signIn.social({ provider: "github" })}
-            className="w-full rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
-          >
-            GitHub
-          </button>
-          <button
-            onClick={() => authClient.signIn.social({ provider: "google" })}
-            className="w-full rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
-          >
-            Google
-          </button>
-        </div>
-
-        <p className="text-center text-xs text-muted-foreground">
-          By signing in, you agree to our Terms of Service and Privacy Policy
-        </p>
-      </div>
+      <footer className="relative z-10 pb-6 text-center text-[10.5px] text-subtle">
+        LeanLoop · AI cost intelligence
+      </footer>
     </div>
   );
 }

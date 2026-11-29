@@ -1,285 +1,322 @@
-"use client";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Bot,
+  CircleDollarSign,
+  Clock3,
+  Cpu,
+  Hash,
+  TriangleAlert,
+} from "lucide-react";
+import { Badge, Card, EmptyState } from "@/components/ui";
+import { CopyButton } from "@/components/copy-button";
+import { getTraceDetail, getWorkspaceContext } from "@/lib/data";
+import {
+  formatDuration,
+  formatNumber,
+  formatPercent,
+  formatUsd,
+  titleCase,
+} from "@/lib/format";
 
-import { ChevronDown, Copy, ExternalLink } from "lucide-react";
-import { useState } from "react";
+export const dynamic = "force-dynamic";
 
-interface Span {
-  id: string;
-  name: string;
-  model?: string;
-  inputTokens: number;
-  outputTokens: number;
-  cost: number;
-  startTime: number;
-  duration: number;
-  status: "success" | "error";
-}
-
-interface TraceDetail {
-  traceId: string;
-  taskType: string;
-  outcome: "success" | "failure";
-  totalCost: number;
-  totalDuration: number;
-  spans: Span[];
-}
-
-const mockTrace: TraceDetail = {
-  traceId: "trace-abc123",
-  taskType: "search",
-  outcome: "success",
-  totalCost: 0.042,
-  totalDuration: 2345,
-  spans: [
-    {
-      id: "span-1",
-      name: "search_query_embedding",
-      model: "text-embedding-3-small",
-      inputTokens: 42,
-      outputTokens: 0,
-      cost: 0.0021,
-      startTime: 0,
-      duration: 145,
-      status: "success",
-    },
-    {
-      id: "span-2",
-      name: "retrieve_documents",
-      inputTokens: 0,
-      outputTokens: 0,
-      cost: 0.0001,
-      startTime: 145,
-      duration: 523,
-      status: "success",
-    },
-    {
-      id: "span-3",
-      name: "rerank_results",
-      model: "gpt-3.5-turbo",
-      inputTokens: 1240,
-      outputTokens: 89,
-      cost: 0.0031,
-      startTime: 668,
-      duration: 234,
-      status: "success",
-    },
-    {
-      id: "span-4",
-      name: "generate_summary",
-      model: "gpt-4",
-      inputTokens: 2845,
-      outputTokens: 412,
-      cost: 0.0147,
-      startTime: 902,
-      duration: 1443,
-      status: "success",
-    },
-  ],
+const KIND_TONE: Record<string, string> = {
+  llm: "bg-brand/20 border-brand/30 text-brand-200",
+  tool: "bg-cyan-soft border-cyan/30 text-cyan",
+  retrieval: "bg-amber-soft border-amber/30 text-amber",
+  agent: "bg-emerald-soft border-emerald/30 text-emerald",
 };
 
-function SpanRow({ span, maxDuration }: { span: Span; maxDuration: number }) {
-  const [expanded, setExpanded] = useState(false);
-  const startPercent = (span.startTime / maxDuration) * 100;
-  const widthPercent = (span.duration / maxDuration) * 100;
+function tokenTotal(spans: { inputTokens: number | null; outputTokens: number | null; cacheReadTokens: number | null }[]) {
+  return spans.reduce(
+    (acc, span) =>
+      acc + (span.inputTokens ?? 0) + (span.outputTokens ?? 0) + (span.cacheReadTokens ?? 0),
+    0,
+  );
+}
+
+export default async function TraceDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const workspace = await getWorkspaceContext();
+  const { id } = await params;
+  const detail = workspace ? await getTraceDetail(workspace.workspaceId, decodeURIComponent(id)) : null;
+
+  if (!detail) {
+    return (
+      <div className="space-y-5">
+        <Link href="/dashboard/traces" className="btn-ghost w-fit px-0 hover:bg-transparent">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to traces
+        </Link>
+        <Card className="p-8">
+          <EmptyState
+            icon={<TriangleAlert className="h-7 w-7" />}
+            title="Trace not found"
+            description="This trace does not exist in the selected workspace, or it has been removed by retention."
+            action={
+              <Link href="/dashboard/traces" className="btn-primary">
+                Browse traces
+              </Link>
+            }
+          />
+        </Card>
+      </div>
+    );
+  }
+
+  const { trace, spans } = detail;
+  const startMs = Math.min(...spans.map((span) => span.startTime.getTime()));
+  const endMs = Math.max(...spans.map((span) => span.endTime.getTime()));
+  const totalMs = Math.max(1, endMs - startMs);
+  const totalCost = Number(trace.totalCostUsd ?? 0);
+  const models = [...new Set(spans.map((span) => span.model).filter(Boolean))] as string[];
+  const errorSpans = spans.filter((span) => span.status === "error");
+
+  const costByModel = models
+    .map((model) => ({
+      model,
+      cost: spans
+        .filter((span) => span.model === model)
+        .reduce((acc, span) => acc + Number(span.costUsd ?? 0), 0),
+      calls: spans.filter((span) => span.model === model).length,
+      input: spans
+        .filter((span) => span.model === model)
+        .reduce((acc, span) => acc + (span.inputTokens ?? 0), 0),
+      output: spans
+        .filter((span) => span.model === model)
+        .reduce((acc, span) => acc + (span.outputTokens ?? 0), 0),
+    }))
+    .sort((a, b) => b.cost - a.cost);
 
   return (
-    <div key={span.id} className="border-b border-border">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full p-4 text-left hover:bg-muted/50 transition-colors flex items-center gap-3"
+    <div className="space-y-5">
+      <Link
+        href="/dashboard/traces"
+        className="inline-flex items-center gap-1.5 text-[11.5px] text-subtle hover:text-muted-foreground"
       >
-        <ChevronDown size={16} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="font-medium text-foreground">{span.name}</span>
-            {span.model && <span className="text-xs text-muted-foreground">{span.model}</span>}
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-                span.status === "success"
-                  ? "bg-green-50 dark:bg-green-950 text-green-700 dark:text-green-400"
-                  : "bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-400"
-              }`}
+        <ArrowLeft className="h-3.5 w-3.5" /> All traces
+      </Link>
+
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="section-label">Trace</p>
+            <Badge
+              tone={
+                trace.outcome === "failure" ? "danger" : trace.outcome === "success" ? "emerald" : "neutral"
+              }
             >
-              {span.status === "success" ? "✓" : "✗"}
+              {trace.outcome ?? "unknown"}
+            </Badge>
+            {trace.environment && <Badge>{trace.environment}</Badge>}
+          </div>
+          <h1 className="mt-2 break-all font-mono text-[19px] font-medium tracking-tight text-foreground">
+            {trace.traceId}
+          </h1>
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground">
+            {titleCase(trace.taskType ?? "Unclassified task")} · {trace.agentName ?? "Unassigned agent"}{" "}
+            · {trace.release ?? "no release tag"}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <CopyButton value={trace.traceId} label="Copy ID" />
+          {trace.spanCount > 0 && (
+            <span className="chip">
+              <Hash className="h-3 w-3" /> {trace.spanCount} spans
             </span>
-          </div>
-
-          {/* Waterfall bar */}
-          <div className="relative h-6 bg-muted rounded overflow-hidden">
-            <div
-              className="absolute h-full bg-primary/70 rounded transition-all"
-              style={{
-                left: `${startPercent}%`,
-                width: `${widthPercent}%`,
-                minWidth: "2px",
-              }}
-              title={`${span.duration}ms`}
-            />
-          </div>
-        </div>
-
-        <div className="text-right text-sm">
-          <p className="font-medium text-foreground">${span.cost.toFixed(4)}</p>
-          <p className="text-xs text-muted-foreground">{span.duration}ms</p>
-        </div>
-      </button>
-
-      {expanded && (
-        <div className="px-4 py-3 bg-muted/30 border-t border-border text-sm space-y-2">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <p className="text-muted-foreground">Input Tokens</p>
-              <p className="font-mono text-foreground">{span.inputTokens}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Output Tokens</p>
-              <p className="font-mono text-foreground">{span.outputTokens}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Start Time</p>
-              <p className="font-mono text-foreground">{span.startTime}ms</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Duration</p>
-              <p className="font-mono text-foreground">{span.duration}ms</p>
-            </div>
-          </div>
-          {span.model && (
-            <div>
-              <p className="text-muted-foreground">Model</p>
-              <p className="font-mono text-foreground">{span.model}</p>
-            </div>
           )}
         </div>
-      )}
+      </header>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          icon={<CircleDollarSign className="h-3.5 w-3.5" />}
+          label="Total cost"
+          value={formatUsd(totalCost, { decimals: 4 })}
+        />
+        <Stat
+          icon={<Clock3 className="h-3.5 w-3.5" />}
+          label="Wall time"
+          value={formatDuration(trace.durationMs ?? totalMs)}
+        />
+        <Stat
+          icon={<Bot className="h-3.5 w-3.5" />}
+          label="Models"
+          value={models.length > 0 ? String(models.length) : "—"}
+          hint={models.join(", ")}
+        />
+        <Stat
+          icon={<Cpu className="h-3.5 w-3.5" />}
+          label="Tokens"
+          value={formatNumber(tokenTotal(spans))}
+          hint={`${formatNumber(trace.inputTokens ?? 0)} in / ${formatNumber(trace.outputTokens ?? 0)} out`}
+        />
+      </div>
+
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 px-5 py-4">
+          <div>
+            <h2 className="text-[14px] font-semibold text-foreground">Span timeline</h2>
+            <p className="mt-0.5 text-[11.5px] text-subtle">
+              {spans.length} spans · {formatDuration(totalMs)} total
+              {errorSpans.length > 0 ? ` · ${errorSpans.length} errored` : ""}
+            </p>
+          </div>
+          <div className="flex items-center gap-3 text-[10.5px] text-subtle">
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-300" /> LLM
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan" /> Tool
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber" /> Retrieval
+            </span>
+          </div>
+        </div>
+
+        <div className="divide-y divide-line/50">
+          {spans.map((span) => {
+            const offset = ((span.startTime.getTime() - startMs) / totalMs) * 100;
+            const width = Math.max(1.5, ((span.endTime.getTime() - span.startTime.getTime()) / totalMs) * 100);
+            const tone = KIND_TONE[span.kind] ?? "bg-elevated border-line text-muted-foreground";
+            return (
+              <div key={span.spanId} className="px-5 py-3 transition-colors hover:bg-elevated/30">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${tone}`}>
+                    {span.kind}
+                  </span>
+                  <span className="text-[12.5px] text-foreground">{span.name}</span>
+                  {span.model && (
+                    <span className="font-mono text-[10.5px] text-muted-foreground">{span.model}</span>
+                  )}
+                  {span.status === "error" && (
+                    <Badge tone="danger">{span.errorClass ?? "error"}</Badge>
+                  )}
+                  <span className="ml-auto text-[11px] tabular-nums text-subtle">
+                    {formatUsd(Number(span.costUsd ?? 0), { decimals: 4 })} ·{" "}
+                    {formatDuration(span.endTime.getTime() - span.startTime.getTime())}
+                  </span>
+                </div>
+
+                <div className="relative mt-2 h-4 overflow-hidden rounded-sm bg-surface">
+                  <div className="absolute inset-y-0 left-0 w-full bg-[repeating-linear-gradient(90deg,transparent,transparent_39px,rgba(255,255,255,0.04)_40px)]" />
+                  <div
+                    className={`absolute inset-y-0 rounded-sm ${
+                      span.kind === "llm"
+                        ? "bg-brand/70"
+                        : span.kind === "tool"
+                          ? "bg-cyan/60"
+                          : span.kind === "retrieval"
+                            ? "bg-amber/60"
+                            : "bg-emerald/60"
+                    }`}
+                    style={{ left: `${offset}%`, width: `${width}%` }}
+                    title={`${span.name} · ${formatDuration(span.endTime.getTime() - span.startTime.getTime())}`}
+                  />
+                </div>
+
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] text-subtle">
+                  <span>in {formatNumber(span.inputTokens ?? 0)}</span>
+                  <span>out {formatNumber(span.outputTokens ?? 0)}</span>
+                  {(span.cacheReadTokens ?? 0) > 0 && (
+                    <span className="text-emerald">cached {formatNumber(span.cacheReadTokens ?? 0)}</span>
+                  )}
+                  {(span.resultTokens ?? 0) > 0 && <span>result {formatNumber(span.resultTokens ?? 0)}</span>}
+                  <span>{formatPercent(((span.endTime.getTime() - startMs) / totalMs) * 100, 0)} into run</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="overflow-hidden">
+          <div className="border-b border-line/70 px-5 py-3.5">
+            <h2 className="text-[14px] font-semibold text-foreground">Model breakdown</h2>
+            <p className="mt-0.5 text-[11.5px] text-subtle">Cost and tokens per model in this run</p>
+          </div>
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-line/60 bg-surface/50 text-[10px] uppercase tracking-[0.08em] text-subtle">
+                <th className="px-5 py-2 font-medium">Model</th>
+                <th className="px-3 py-2 text-right font-medium">Calls</th>
+                <th className="px-3 py-2 text-right font-medium">Tokens</th>
+                <th className="px-5 py-2 text-right font-medium">Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+              {costByModel.map((row) => (
+                <tr key={row.model} className="border-b border-line/40 text-[12px]">
+                  <td className="px-5 py-2.5 font-mono text-[11px] text-foreground">{row.model}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{row.calls}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
+                    {formatNumber(row.input + row.output)}
+                  </td>
+                  <td className="px-5 py-2.5 text-right tabular-nums text-foreground">
+                    {formatUsd(row.cost, { decimals: 4 })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-[14px] font-semibold text-foreground">Run context</h2>
+          <dl className="mt-3 space-y-2.5 text-[12px]">
+            <Row label="Outcome source" value={trace.outcomeSource ?? "not recorded"} />
+            <Row label="Outcome score" value={trace.outcomeScore ? Number(trace.outcomeScore).toFixed(3) : "—"} />
+            <Row label="Environment" value={trace.environment ?? "production"} />
+            <Row label="Release" value={trace.release ?? "—"} />
+            <Row label="Started" value={trace.firstSeenAt.toLocaleString("en-US")} />
+            <Row label="External task" value={trace.externalTaskId ?? "—"} />
+            <Row
+              label="Cache reads"
+              value={`${formatNumber(trace.cacheReadTokens ?? 0)} tokens`}
+            />
+          </dl>
+        </Card>
+      </div>
     </div>
   );
 }
 
-export default function TraceDetailPage() {
-  const [copied, setCopied] = useState(false);
-
-  const copyTraceId = () => {
-    navigator.clipboard.writeText(mockTrace.traceId);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+function Stat({
+  icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Trace Detail</h1>
-          <div className="mt-2 flex items-center gap-2">
-            <code className="text-sm font-mono bg-muted px-2 py-1 rounded text-muted-foreground">
-              {mockTrace.traceId}
-            </code>
-            <button
-              onClick={copyTraceId}
-              className="p-1 hover:bg-muted rounded transition-colors"
-              title="Copy trace ID"
-            >
-              <Copy size={16} className="text-muted-foreground hover:text-foreground" />
-            </button>
-            {copied && <span className="text-xs text-green-600 dark:text-green-400">Copied!</span>}
-          </div>
-        </div>
+    <Card className="p-4">
+      <div className="flex items-center gap-1.5 text-[10.5px] uppercase tracking-[0.1em] text-subtle">
+        {icon} {label}
       </div>
+      <p className="mt-2 truncate text-[21px] font-semibold leading-none tabular-nums text-foreground">
+        {value}
+      </p>
+      {hint && <p className="mt-1.5 truncate text-[10.5px] text-subtle">{hint}</p>}
+    </Card>
+  );
+}
 
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Task Type</p>
-          <p className="mt-2 text-2xl font-bold text-foreground capitalize">{mockTrace.taskType}</p>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Outcome</p>
-          <p
-            className={`mt-2 text-2xl font-bold ${
-              mockTrace.outcome === "success"
-                ? "text-green-600 dark:text-green-400"
-                : "text-red-600 dark:text-red-400"
-            }`}
-          >
-            {mockTrace.outcome === "success" ? "✓ Success" : "✗ Failed"}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Total Cost</p>
-          <p className="mt-2 text-2xl font-bold text-foreground">
-            ${mockTrace.totalCost.toFixed(4)}
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-card p-4">
-          <p className="text-sm text-muted-foreground">Duration</p>
-          <p className="mt-2 text-2xl font-bold text-foreground">{mockTrace.totalDuration}ms</p>
-        </div>
-      </div>
-
-      {/* Waterfall timeline */}
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
-        <div className="px-4 py-3 bg-muted/50 border-b border-border">
-          <h3 className="text-sm font-semibold text-foreground">Span Timeline</h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            {mockTrace.spans.length} spans • Total: {mockTrace.totalDuration}ms
-          </p>
-        </div>
-
-        <div className="divide-y divide-border">
-          {mockTrace.spans.map((span) => (
-            <SpanRow key={span.id} span={span} maxDuration={mockTrace.totalDuration} />
-          ))}
-        </div>
-      </div>
-
-      {/* Token summary */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <h3 className="text-sm font-semibold text-foreground mb-3">Token Summary</h3>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-sm text-muted-foreground">Total Input Tokens</p>
-            <p className="mt-2 text-xl font-bold text-foreground">
-              {mockTrace.spans.reduce((sum, s) => sum + s.inputTokens, 0)}
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Total Output Tokens</p>
-            <p className="mt-2 text-xl font-bold text-foreground">
-              {mockTrace.spans.reduce((sum, s) => sum + s.outputTokens, 0)}
-            </p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Total Cost</p>
-            <p className="mt-2 text-xl font-bold text-green-600 dark:text-green-400">
-              ${mockTrace.totalCost.toFixed(4)}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Model breakdown */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <h3 className="text-sm font-semibold text-foreground mb-3">Model Breakdown</h3>
-        <div className="space-y-2">
-          {Array.from(
-            new Map(mockTrace.spans.filter((s) => s.model).map((s) => [s.model, s])).entries(),
-          ).map(([model, span]) => (
-            <div
-              key={model}
-              className="flex items-center justify-between p-3 rounded-lg border border-border/50 hover:bg-muted"
-            >
-              <span className="text-sm font-medium text-foreground">{model}</span>
-              <span className="text-sm text-muted-foreground">
-                {mockTrace.spans
-                  .filter((s) => s.model === model)
-                  .reduce((sum, s) => sum + s.cost, 0)
-                  .toFixed(4)}{" "}
-                cost
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-line/40 pb-2 last:border-0">
+      <dt className="text-subtle">{label}</dt>
+      <dd className="max-w-[60%] truncate text-right font-mono text-[11px] text-muted-foreground">
+        {value}
+      </dd>
     </div>
   );
 }

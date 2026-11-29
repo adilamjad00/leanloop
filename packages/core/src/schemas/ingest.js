@@ -100,7 +100,7 @@ const sdkInfoSchema = z.object({
     name: z.string().min(1),
     version: z.string().min(1),
 });
-const ingestBatchSchema = z.object({
+export const ingestBatchSchema = z.object({
     sdk: sdkInfoSchema,
     environment: z.string().default("unknown"),
     release: z.string().optional(),

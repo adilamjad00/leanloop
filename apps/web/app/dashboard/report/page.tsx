@@ -1,256 +1,338 @@
-import { BarChart3, Download, FileText, TrendingDown } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CircleDollarSign,
+  Download,
+  FileText,
+  Sparkles,
+  Target,
+  TriangleAlert,
+} from "lucide-react";
+import { Badge, Card, EmptyState, Meter } from "@/components/ui";
+import { getFindings, getOverview, getWorkspaceContext } from "@/lib/data";
+import {
+  detectorLabel,
+  formatNumber,
+  formatPercent,
+  formatUsd,
+  titleCase,
+} from "@/lib/format";
 
-interface ReportSection {
-  title: string;
-  description: string;
-  findings: number;
-  savings: number;
-}
+export const dynamic = "force-dynamic";
 
-const reportSections: ReportSection[] = [
-  {
-    title: "Inefficient Loops",
-    description: "Agent loops repeating with minimal progress toward task completion",
-    findings: 18,
-    savings: 47.32,
-  },
-  {
-    title: "Uncached Repetition",
-    description: "Repeated prompt prefixes and context that could be cached",
-    findings: 245,
-    savings: 31.45,
-  },
-  {
-    title: "Context Bloat",
-    description: "Tool results, previous turns, or context exceeding actual need",
-    findings: 89,
-    savings: 22.18,
-  },
-  {
-    title: "Redundant Calls",
-    description: "Repeated tool calls for the same information in one trace",
-    findings: 34,
-    savings: 18.92,
-  },
-];
+export default async function ReportPage() {
+  const workspace = await getWorkspaceContext();
+  if (!workspace) {
+    return (
+      <Card className="p-8">
+        <EmptyState
+          icon={<FileText className="h-7 w-7" />}
+          title="No workspace yet"
+          description="Once traces are ingested, this page becomes a shareable waste report."
+          action={
+            <Link href="/docs/quickstart" className="btn-primary">
+              Read the quickstart
+            </Link>
+          }
+        />
+      </Card>
+    );
+  }
 
-export default function ReportPage() {
-  const totalSavings = reportSections.reduce((sum, s) => sum + s.savings, 0);
-  const totalFindings = reportSections.reduce((sum, s) => sum + s.findings, 0);
+  const [overview, findings] = await Promise.all([
+    getOverview(workspace.workspaceId),
+    getFindings(workspace.workspaceId),
+  ]);
+
+  const open = findings
+    .filter((f) => f.status === "open" || f.status === "accepted")
+    .sort((a, b) => b.estMonthlySavingsUsd - a.estMonthlySavingsUsd);
+  const fixed = findings.filter((f) => f.status === "fixed" || f.status === "verified");
+  const recoverable = open.reduce((acc, f) => acc + f.estMonthlySavingsUsd, 0);
+  const captured = fixed.reduce((acc, f) => acc + f.estMonthlySavingsUsd, 0);
+  const reduction = (recoverable / Math.max(overview.kpis.spend30d, 0.01)) * 100;
+
+  const categories = new Map<
+    string,
+    { findings: number; occurrences: number; savings: number; detectorId: string }
+  >();
+  for (const finding of open) {
+    const entry = categories.get(finding.detectorId) ?? {
+      findings: 0,
+      occurrences: 0,
+      savings: 0,
+      detectorId: finding.detectorId,
+    };
+    entry.findings += 1;
+    entry.occurrences += finding.occurrences30d;
+    entry.savings += finding.estMonthlySavingsUsd;
+    categories.set(finding.detectorId, entry);
+  }
+  const ranked = [...categories.values()].sort((a, b) => b.savings - a.savings);
+
+  const quickWins = open.filter((f) => f.confidence === "high").slice(0, 3);
+  const structural = open.filter((f) => f.confidence !== "high").slice(0, 3);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between">
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Waste Report</h1>
-          <p className="mt-2 text-muted-foreground">
-            Monthly waste analysis with actionable recommendations
+          <p className="section-label">Report</p>
+          <h1 className="display-lg mt-1.5">Waste report</h1>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            A point-in-time analysis of {workspace.workspaceName}, ready to share with your team.
           </p>
         </div>
-        <div className="flex gap-2">
-          <button className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted transition-colors">
-            <Download size={16} />
-            Export PDF
-          </button>
-          <button className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted transition-colors">
-            <FileText size={16} />
-            Export Markdown
-          </button>
+        <div className="flex items-center gap-2">
+          <a href="/dashboard/report/export" className="btn" download>
+            <Download className="h-3.5 w-3.5" />
+            Markdown
+          </a>
+          <a href="/dashboard/report/export" className="btn-primary" download>
+            <FileText className="h-3.5 w-3.5" />
+            Export report
+          </a>
         </div>
-      </div>
+      </header>
 
-      {/* Executive Summary */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground mb-4">Executive Summary</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <p className="text-sm text-muted-foreground">Estimated Monthly Savings</p>
-            <p className="mt-2 text-3xl font-bold text-green-600 dark:text-green-400">
-              ${totalSavings.toFixed(2)}
+      <Card className="relative overflow-hidden p-6">
+        <div className="pointer-events-none absolute inset-0 bg-hero-glow opacity-40" />
+        <div className="relative flex flex-wrap items-start justify-between gap-6">
+          <div className="max-w-xl">
+            <Badge tone="brand">
+              <Sparkles className="h-3 w-3" /> Executive summary
+            </Badge>
+            <p className="mt-3 font-display text-[1.75rem] leading-tight text-foreground">
+              {open.length === 0
+                ? "Your agents are running clean."
+                : `${formatUsd(recoverable, { decimals: 2 })} of monthly spend is recoverable.`}
+            </p>
+            <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
+              {open.length === 0
+                ? `No open findings across ${formatNumber(overview.counts.traces30d)} runs. LeanLoop will keep watching for loops, redundant calls and context bloat.`
+                : `${open.length} open findings across ${formatNumber(overview.counts.traces30d)} runs would cut about ${reduction.toFixed(1)}% of the ${formatUsd(overview.kpis.spend30d, { decimals: 0 })} spent in the last 30 days. ${fixed.length} fixes already verified ${formatUsd(captured, { decimals: 2 })}/mo.`}
             </p>
           </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Total Waste Issues</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">{totalFindings}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">Reduction Potential</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">23%</p>
-            <p className="text-xs text-muted-foreground mt-1">vs. current spend</p>
+          <div className="grid min-w-[300px] flex-1 grid-cols-3 gap-3">
+            <Metric label="Recoverable" value={formatUsd(recoverable, { decimals: 0 })} tone="emerald" />
+            <Metric label="Open findings" value={String(open.length)} tone="amber" />
+            <Metric label="Verified saved" value={formatUsd(captured, { decimals: 0 })} tone="brand" />
           </div>
         </div>
+      </Card>
 
-        <div className="mt-6 p-4 rounded-lg bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800">
-          <p className="text-sm text-blue-900 dark:text-blue-100">
-            <strong>Recommendation:</strong> Address high-severity findings first. Implementing loop
-            prevention and caching strategies could reduce monthly spend by ~$79.77.
-          </p>
-        </div>
-      </div>
-
-      {/* Findings by Category */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-foreground">Findings by Category</h2>
-
-        {reportSections.map((section, i) => (
-          <div
-            key={i}
-            className="rounded-lg border border-border bg-card p-6 hover:bg-card/80 transition-colors"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex-1">
-                <h3 className="text-base font-semibold text-foreground">{section.title}</h3>
-                <p className="text-sm text-muted-foreground mt-1">{section.description}</p>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                  ${section.savings.toFixed(2)}
-                </p>
-                <p className="text-xs text-muted-foreground">potential savings</p>
-              </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-[14px] font-semibold text-foreground">Findings by category</h2>
+              <p className="mt-0.5 text-[11.5px] text-subtle">Where the waste concentrates</p>
             </div>
+            <span className="text-[11px] text-subtle">{ranked.length} categories</span>
+          </div>
 
-            <div className="flex items-center gap-4 pt-3 border-t border-border">
-              <div className="flex items-center gap-2">
-                <BarChart3 size={16} className="text-muted-foreground" />
-                <span className="text-sm font-medium text-foreground">{section.findings}</span>
-                <span className="text-sm text-muted-foreground">occurrences</span>
-              </div>
-              <div className="flex-1" />
-              <a href="/dashboard/findings" className="text-sm text-primary hover:underline">
-                View findings →
-              </a>
+          <div className="mt-4 space-y-4">
+            {ranked.length === 0 ? (
+              <p className="py-8 text-center text-[12.5px] text-subtle">
+                No open categories. Run more traces to keep the report current.
+              </p>
+            ) : (
+              ranked.map((category) => (
+                <div key={category.detectorId}>
+                  <div className="flex items-center justify-between gap-3 text-[12px]">
+                    <span className="text-foreground">{detectorLabel(category.detectorId)}</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {formatUsd(category.savings, { decimals: 2 })}/mo
+                    </span>
+                  </div>
+                  <div className="mt-1.5">
+                    <Meter value={(category.savings / Math.max(ranked[0]?.savings ?? 1, 1)) * 100} />
+                  </div>
+                  <p className="mt-1 text-[10.5px] text-subtle">
+                    {category.findings} finding{category.findings === 1 ? "" : "s"} ·{" "}
+                    {formatNumber(category.occurrences)} occurrences
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-[14px] font-semibold text-foreground">Cost centres</h2>
+              <p className="mt-0.5 text-[11.5px] text-subtle">
+                Spend, volume and reliability by task type
+              </p>
             </div>
+            <span className="chip">
+              <Target className="h-3 w-3" /> 30 days
+            </span>
           </div>
-        ))}
+
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-line/60 text-[10px] uppercase tracking-[0.08em] text-subtle">
+                  <th className="py-2 font-medium">Task</th>
+                  <th className="py-2 text-right font-medium">Runs</th>
+                  <th className="py-2 text-right font-medium">Success</th>
+                  <th className="py-2 text-right font-medium">Avg cost</th>
+                  <th className="py-2 text-right font-medium">Spend</th>
+                </tr>
+              </thead>
+              <tbody>
+                {overview.tasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-[12px] text-subtle">
+                      No tasks recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  overview.tasks.map((task) => (
+                    <tr key={task.taskType} className="border-b border-line/40 text-[12px]">
+                      <td className="py-2.5 text-foreground">{titleCase(task.taskType)}</td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">
+                        {formatNumber(task.traces)}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">
+                        {formatPercent(task.successRate, 1)}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-muted-foreground">
+                        {formatUsd(task.avgCost, { decimals: 4 })}
+                      </td>
+                      <td className="py-2.5 text-right tabular-nums text-foreground">
+                        {formatUsd(task.totalCost, { decimals: 2 })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       </div>
 
-      {/* Implementation Roadmap */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground mb-4">Implementation Roadmap</h2>
-
-        <div className="space-y-4">
-          <div className="relative pb-4 pl-6 border-l-2 border-primary">
-            <div className="absolute w-3 h-3 bg-primary rounded-full -left-[7px] top-1" />
-            <h4 className="font-medium text-foreground">Phase 1: Quick Wins (1-2 weeks)</h4>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              <li>• Enable prompt caching for repeated prefixes</li>
-              <li>• Reduce context window requirements in tool results</li>
-              <li>
-                • Estimated savings: <strong>$31.45/mo</strong>
-              </li>
-            </ul>
-          </div>
-
-          <div className="relative pb-4 pl-6 border-l-2 border-muted">
-            <div className="absolute w-3 h-3 bg-muted rounded-full -left-[7px] top-1" />
-            <h4 className="font-medium text-foreground">
-              Phase 2: Architecture Changes (2-4 weeks)
-            </h4>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              <li>• Implement loop detection and prevention</li>
-              <li>• Add retry budgets and early termination</li>
-              <li>
-                • Estimated savings: <strong>$47.32/mo</strong>
-              </li>
-            </ul>
-          </div>
-
-          <div className="relative pl-6 border-l-2 border-muted">
-            <div className="absolute w-3 h-3 bg-muted rounded-full -left-[7px] top-1" />
-            <h4 className="font-medium text-foreground">Phase 3: Fine-tuning (Ongoing)</h4>
-            <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-              <li>• Monitor model choice and inference costs</li>
-              <li>• Optimize tool usage patterns</li>
-              <li>
-                • Estimated savings: <strong>$1.00+/mo (cumulative)</strong>
-              </li>
-            </ul>
-          </div>
-        </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <RoadmapCard
+          title="Quick wins"
+          subtitle="High confidence, low-risk changes"
+          findings={quickWins}
+          tone="emerald"
+        />
+        <RoadmapCard
+          title="Structural fixes"
+          subtitle="Larger changes with compounding savings"
+          findings={structural}
+          tone="amber"
+        />
       </div>
 
-      {/* Benchmarks */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <h2 className="text-lg font-semibold text-foreground mb-4">Industry Benchmarks</h2>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="px-4 py-2 text-left font-medium text-muted-foreground">Metric</th>
-                <th className="px-4 py-2 text-right font-medium text-muted-foreground">
-                  Your Value
-                </th>
-                <th className="px-4 py-2 text-right font-medium text-muted-foreground">
-                  Industry Avg
-                </th>
-                <th className="px-4 py-2 text-right font-medium text-muted-foreground">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-b border-border hover:bg-muted/50">
-                <td className="px-4 py-3 text-foreground">Cost Per Task (CPST)</td>
-                <td className="px-4 py-3 text-right text-foreground font-medium">$0.042</td>
-                <td className="px-4 py-3 text-right text-muted-foreground">$0.055</td>
-                <td className="px-4 py-3 text-right">
-                  <span className="inline-flex items-center rounded-full bg-green-50 dark:bg-green-950 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-400">
-                    ✓ Above Average
-                  </span>
-                </td>
-              </tr>
-              <tr className="border-b border-border hover:bg-muted/50">
-                <td className="px-4 py-3 text-foreground">Success Rate</td>
-                <td className="px-4 py-3 text-right text-foreground font-medium">94.2%</td>
-                <td className="px-4 py-3 text-right text-muted-foreground">91.0%</td>
-                <td className="px-4 py-3 text-right">
-                  <span className="inline-flex items-center rounded-full bg-green-50 dark:bg-green-950 px-2 py-1 text-xs font-medium text-green-700 dark:text-green-400">
-                    ✓ Good
-                  </span>
-                </td>
-              </tr>
-              <tr className="border-b border-border hover:bg-muted/50">
-                <td className="px-4 py-3 text-foreground">Loop Occurrences</td>
-                <td className="px-4 py-3 text-right text-foreground font-medium">18/mo</td>
-                <td className="px-4 py-3 text-right text-muted-foreground">8/mo</td>
-                <td className="px-4 py-3 text-right">
-                  <span className="inline-flex items-center rounded-full bg-red-50 dark:bg-red-950 px-2 py-1 text-xs font-medium text-red-700 dark:text-red-400">
-                    ✗ Below Average
-                  </span>
-                </td>
-              </tr>
-              <tr className="hover:bg-muted/50">
-                <td className="px-4 py-3 text-foreground">Caching Adoption</td>
-                <td className="px-4 py-3 text-right text-foreground font-medium">5%</td>
-                <td className="px-4 py-3 text-right text-muted-foreground">42%</td>
-                <td className="px-4 py-3 text-right">
-                  <span className="inline-flex items-center rounded-full bg-red-50 dark:bg-red-950 px-2 py-1 text-xs font-medium text-red-700 dark:text-red-400">
-                    ✗ Low
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Export CTA */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <div className="flex items-center justify-between">
+      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-elevated text-brand-200">
+            <CircleDollarSign className="h-4 w-4" />
+          </span>
           <div>
-            <h3 className="text-base font-semibold text-foreground">Export This Report</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Share the full analysis with your team in PDF or Markdown format
+            <h3 className="text-[13.5px] font-semibold text-foreground">How savings are estimated</h3>
+            <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-subtle">
+              Each finding multiplies observed wasted tokens or calls by the provider rate for that
+              model, then normalises to 30 days. Reported usage wins over computed estimates, and
+              verified fixes replace projections with measured savings.
             </p>
           </div>
-          <div className="flex gap-2">
-            <button className="inline-flex items-center gap-2 rounded-lg bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90 transition-opacity">
-              <Download size={16} />
-              Export PDF
-            </button>
-          </div>
         </div>
+        <Link href="/docs/detectors" className="btn shrink-0">
+          Detector methodology <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-subtle">
+        <p>
+          Report generated {new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} ·{" "}
+          {workspace.workspaceName}
+        </p>
+        <Link href="/dashboard/findings" className="inline-flex items-center gap-1 hover:text-muted-foreground">
+          Open findings queue <ArrowUpRight className="h-3 w-3" />
+        </Link>
       </div>
     </div>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "emerald" | "amber" | "brand";
+}) {
+  const colors = {
+    emerald: "text-emerald",
+    amber: "text-amber",
+    brand: "text-brand-200",
+  };
+  return (
+    <div className="rounded-lg border border-line/70 bg-surface p-3">
+      <p className="text-[10px] uppercase tracking-[0.08em] text-subtle">{label}</p>
+      <p className={`mt-1.5 text-[18px] font-semibold leading-none tabular-nums ${colors[tone]}`}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function RoadmapCard({
+  title,
+  subtitle,
+  findings,
+  tone,
+}: {
+  title: string;
+  subtitle: string;
+  findings: Awaited<ReturnType<typeof getFindings>>;
+  tone: "emerald" | "amber";
+}) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-[14px] font-semibold text-foreground">{title}</h2>
+          <p className="mt-0.5 text-[11.5px] text-subtle">{subtitle}</p>
+        </div>
+        <Badge tone={tone}>{findings.length}</Badge>
+      </div>
+      <div className="mt-3 space-y-2">
+        {findings.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-[12px] text-subtle">
+            Nothing queued here.
+          </p>
+        ) : (
+          findings.map((finding) => (
+            <div
+              key={finding.id}
+              className="flex items-start gap-3 rounded-lg border border-line/60 bg-surface/60 p-3"
+            >
+              <TriangleAlert
+                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${tone === "emerald" ? "text-emerald" : "text-amber"}`}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] text-foreground">{finding.title}</p>
+                <p className="mt-0.5 text-[10.5px] text-subtle">
+                  {detectorLabel(finding.detectorId)} · {formatNumber(finding.occurrences30d)} occurrences
+                </p>
+              </div>
+              <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-emerald">
+                {formatUsd(finding.estMonthlySavingsUsd, { decimals: 2 })}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
+    </Card>
   );
 }

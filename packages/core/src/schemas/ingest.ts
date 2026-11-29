@@ -125,7 +125,7 @@ const sdkInfoSchema = z.object({
 
 export type SdkInfo = z.infer<typeof sdkInfoSchema>;
 
-const ingestBatchSchema = z.object({
+export const ingestBatchSchema = z.object({
   sdk: sdkInfoSchema,
   environment: z.string().default("unknown"),
   release: z.string().optional(),

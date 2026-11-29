@@ -369,7 +369,7 @@ declare const sdkInfoSchema: z.ZodObject<{
     version: string;
 }>;
 export type SdkInfo = z.infer<typeof sdkInfoSchema>;
-declare const ingestBatchSchema: z.ZodObject<{
+export declare const ingestBatchSchema: z.ZodObject<{
     sdk: z.ZodObject<{
         name: z.ZodString;
         version: z.ZodString;

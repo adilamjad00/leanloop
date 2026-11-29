@@ -4,13 +4,20 @@ import pino from "pino";
 
 const logger = pino();
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
-  apiVersion: "2024-04-10",
-});
+let stripeClient: Stripe | null = null;
+
+function getStripe(): Stripe {
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("STRIPE_SECRET_KEY not configured");
+  }
+  stripeClient ??= new Stripe(secretKey, { apiVersion: "2024-04-10" });
+  return stripeClient;
+}
 
 export async function createStripeCustomer(email: string, workspaceId: string) {
   try {
-    const customer = await stripe.customers.create({
+    const customer = await getStripe().customers.create({
       email,
       metadata: {
         workspaceId,
@@ -31,7 +38,7 @@ export async function createSubscription(
   workspaceId: string,
 ) {
   try {
-    const subscription = await stripe.subscriptions.create({
+    const subscription = await getStripe().subscriptions.create({
       customer: customerId,
       items: [{ price: priceId }],
       trial_period_days: 14,
@@ -57,13 +64,13 @@ export async function updateSubscription(
   workspaceId: string,
 ) {
   try {
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
 
     if (!subscription.items.data[0]) {
       throw new Error("No items in subscription");
     }
 
-    const updated = await stripe.subscriptions.update(subscriptionId, {
+    const updated = await getStripe().subscriptions.update(subscriptionId, {
       items: [
         {
           id: subscription.items.data[0].id,
@@ -87,7 +94,7 @@ export async function cancelSubscription(
   immediate = false,
 ) {
   try {
-    const updated = await stripe.subscriptions.update(
+    const updated = await getStripe().subscriptions.update(
       subscriptionId,
       immediate
         ? { cancel_at_period_end: false }
@@ -107,7 +114,7 @@ export async function cancelSubscription(
 
 export async function createPortalSession(customerId: string, returnUrl: string) {
   try {
-    const session = await stripe.billingPortal.sessions.create({
+    const session = await getStripe().billingPortal.sessions.create({
       customer: customerId,
       return_url: returnUrl,
     });
@@ -126,13 +133,13 @@ export async function recordUsage(
 ) {
   try {
     // Record usage for metered billing
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
 
     if (!subscription.items.data[0]) {
       throw new Error("No items in subscription");
     }
 
-    await stripe.billing.meterEvents.create({
+    await getStripe().billing.meterEvents.create({
       event_name: "spans_ingested",
       payload: {
         stripe_customer_id: subscription.customer as string,
@@ -191,5 +198,5 @@ export function verifyWebhookSignature(body: string, signature: string): Stripe.
     throw new Error("STRIPE_WEBHOOK_SECRET not configured");
   }
 
-  return stripe.webhooks.constructEvent(body, signature, webhookSecret);
+  return getStripe().webhooks.constructEvent(body, signature, webhookSecret);
 }

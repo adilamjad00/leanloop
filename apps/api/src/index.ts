@@ -21,7 +21,7 @@ const logger = pino({
 
 async function createApp(): Promise<FastifyInstance> {
   const app = Fastify({
-    logger,
+    loggerInstance: logger,
   });
 
   // Register plugins

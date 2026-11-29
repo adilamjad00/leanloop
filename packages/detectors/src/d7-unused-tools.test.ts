@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import type { SpanNode, TraceGraph } from "@leanloop/core";
-import { detect, id } from "./d7-unused-tools";
+import { detect } from "./d7-unused-tools";
 
 const now = Date.now();
 
