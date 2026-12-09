@@ -53,7 +53,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -b",
     "lint": "biome check src",
     "typecheck": "tsc --noEmit",
     "test": "vitest --run --pass-with-no-tests"
