@@ -22,14 +22,15 @@ API_KEY_PEPPER=<long random value>
 8. Run `pnpm db:migrate` once against the production database.
 9. Sign in with a one-time code and confirm the dashboard shows live data.
 
-If the project is created from the CLI, run it from the repository root:
+Live deployment: https://leanloop-web.vercel.app (Vercel project `leanloop-web`, root directory `apps/web`, production branch `master`).
+
+The repository is already linked. To ship a new build from the repository root:
 
 ```bash
-vercel link
 vercel --prod
 ```
 
-Then set the root directory to `apps/web` in **Project → Settings → General** before the next deploy.
+The CLI deploys the current working tree. A push to `master` also triggers a build because the project is connected to GitHub.
 
 ## Project Status
 

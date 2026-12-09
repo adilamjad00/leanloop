@@ -43,7 +43,7 @@ This file lists **only work that is not done or not yet verified**. Completed wo
 ## Phase 6 — Launch
 
 - [ ] Verify Polar billing end to end with sandbox keys: checkout, webhook signature check, early-adopter seat cap, plan limits, usage persistence, customer portal, order history. Code and unit tests are done; needs `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, the four `POLAR_PRODUCT_*` ids, and a public webhook URL.
-- [ ] Set the production environment variables on Vercel and test the deployed dashboard with a real database.
+- [ ] Set the production environment variables on Vercel (`DATABASE_URL`, `REPLAY_API_URL`, `BETTER_AUTH_SECRET`, `API_KEY_PEPPER`) and test the deployed dashboard at https://leanloop-web.vercel.app with a real database. The build and the landing pages are live; the dashboard still has no database.
 - [ ] Publish `leanloop`, `@leanloop/sdk`, and `@leanloop/core` to npm with provenance; confirm the published packages install and run. Needs `NPM_TOKEN`, the final package name/domain (D-001), and a license file (D-011).
 - [ ] Verify the landing page in a browser on the deployed origin: every CTA, pricing link, CLI demo, docs link, and dark/light theme.
 - [ ] Publish a customer-telemetry edition of the "State of Agent Waste" report with a documented sampling method and cited data. Needs Phase 0 partners.
