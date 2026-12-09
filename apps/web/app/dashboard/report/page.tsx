@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { Badge, Card, EmptyState, Meter } from "@/components/ui";
+import { getFindings, getOverview, getWorkspaceContext } from "@/lib/data";
+import { detectorLabel, formatNumber, formatPercent, formatUsd, titleCase } from "@/lib/format";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -9,15 +11,7 @@ import {
   Target,
   TriangleAlert,
 } from "lucide-react";
-import { Badge, Card, EmptyState, Meter } from "@/components/ui";
-import { getFindings, getOverview, getWorkspaceContext } from "@/lib/data";
-import {
-  detectorLabel,
-  formatNumber,
-  formatPercent,
-  formatUsd,
-  titleCase,
-} from "@/lib/format";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +45,10 @@ export default async function ReportPage() {
   const fixed = findings.filter((f) => f.status === "fixed" || f.status === "verified");
   const recoverable = open.reduce((acc, f) => acc + f.estMonthlySavingsUsd, 0);
   const captured = fixed.reduce((acc, f) => acc + f.estMonthlySavingsUsd, 0);
-  const reduction = (recoverable / Math.max(overview.kpis.spend30d, 0.01)) * 100;
+  // Savings are monthly estimates and spend30d is a 30-day window, so the two
+  // are comparable. Clamp the share so noisy seed or partial data can never
+  // render a nonsensical "more than 100% of spend" claim.
+  const reduction = Math.min(100, (recoverable / Math.max(overview.kpis.spend30d, 0.01)) * 100);
 
   const categories = new Map<
     string,
@@ -85,13 +82,13 @@ export default async function ReportPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <a href="/dashboard/report/export" className="btn" download>
+          <a href="/dashboard/report/export?format=md" className="btn" download>
             <Download className="h-3.5 w-3.5" />
             Markdown
           </a>
-          <a href="/dashboard/report/export" className="btn-primary" download>
+          <a href="/dashboard/report/export?format=pdf" className="btn-primary" download>
             <FileText className="h-3.5 w-3.5" />
-            Export report
+            Export PDF
           </a>
         </div>
       </header>
@@ -115,9 +112,17 @@ export default async function ReportPage() {
             </p>
           </div>
           <div className="grid min-w-[300px] flex-1 grid-cols-3 gap-3">
-            <Metric label="Recoverable" value={formatUsd(recoverable, { decimals: 0 })} tone="emerald" />
+            <Metric
+              label="Recoverable"
+              value={formatUsd(recoverable, { decimals: 0 })}
+              tone="emerald"
+            />
             <Metric label="Open findings" value={String(open.length)} tone="amber" />
-            <Metric label="Verified saved" value={formatUsd(captured, { decimals: 0 })} tone="brand" />
+            <Metric
+              label="Verified saved"
+              value={formatUsd(captured, { decimals: 0 })}
+              tone="brand"
+            />
           </div>
         </div>
       </Card>
@@ -147,7 +152,9 @@ export default async function ReportPage() {
                     </span>
                   </div>
                   <div className="mt-1.5">
-                    <Meter value={(category.savings / Math.max(ranked[0]?.savings ?? 1, 1)) * 100} />
+                    <Meter
+                      value={(category.savings / Math.max(ranked[0]?.savings ?? 1, 1)) * 100}
+                    />
                   </div>
                   <p className="mt-1 text-[10.5px] text-subtle">
                     {category.findings} finding{category.findings === 1 ? "" : "s"} ·{" "}
@@ -236,7 +243,9 @@ export default async function ReportPage() {
             <CircleDollarSign className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-[13.5px] font-semibold text-foreground">How savings are estimated</h3>
+            <h3 className="text-[13.5px] font-semibold text-foreground">
+              How savings are estimated
+            </h3>
             <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-subtle">
               Each finding multiplies observed wasted tokens or calls by the provider rate for that
               model, then normalises to 30 days. Reported usage wins over computed estimates, and
@@ -251,10 +260,14 @@ export default async function ReportPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-subtle">
         <p>
-          Report generated {new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} ·{" "}
+          Report generated{" "}
+          {new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })} ·{" "}
           {workspace.workspaceName}
         </p>
-        <Link href="/dashboard/findings" className="inline-flex items-center gap-1 hover:text-muted-foreground">
+        <Link
+          href="/dashboard/findings"
+          className="inline-flex items-center gap-1 hover:text-muted-foreground"
+        >
           Open findings queue <ArrowUpRight className="h-3 w-3" />
         </Link>
       </div>
@@ -323,7 +336,8 @@ function RoadmapCard({
               <div className="min-w-0 flex-1">
                 <p className="text-[12px] text-foreground">{finding.title}</p>
                 <p className="mt-0.5 text-[10.5px] text-subtle">
-                  {detectorLabel(finding.detectorId)} · {formatNumber(finding.occurrences30d)} occurrences
+                  {detectorLabel(finding.detectorId)} · {formatNumber(finding.occurrences30d)}{" "}
+                  occurrences
                 </p>
               </div>
               <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-emerald">

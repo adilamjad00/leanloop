@@ -1,4 +1,9 @@
-import Link from "next/link";
+import { revokeApiKeyAction } from "@/app/actions/workspace";
+import { CopyButton } from "@/components/copy-button";
+import { ApiKeyForm, ProjectForm } from "@/components/settings-panels";
+import { Badge, Card, EmptyState, Meter } from "@/components/ui";
+import { getApiKeys, getProjects, getUsageSummary, getWorkspaceContext } from "@/lib/data";
+import { formatNumber, formatRelative, planLabel } from "@/lib/format";
 import {
   Blocks,
   CheckCircle2,
@@ -8,17 +13,7 @@ import {
   ShieldAlert,
   Terminal,
 } from "lucide-react";
-import { Badge, Card, EmptyState, Meter } from "@/components/ui";
-import { ApiKeyForm, ProjectForm } from "@/components/settings-panels";
-import { CopyButton } from "@/components/copy-button";
-import { revokeApiKeyAction } from "@/app/actions/workspace";
-import {
-  getApiKeys,
-  getProjects,
-  getUsageSummary,
-  getWorkspaceContext,
-} from "@/lib/data";
-import { formatNumber, formatRelative, titleCase } from "@/lib/format";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -82,7 +77,7 @@ export default async function SettingsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge tone="brand">
-            <CheckCircle2 className="h-3 w-3" /> {titleCase(workspace.plan)} plan
+            <CheckCircle2 className="h-3 w-3" /> {planLabel(workspace.plan)} plan
           </Badge>
           <span className="chip">
             <Blocks className="h-3 w-3" /> {projects.length} projects
@@ -94,9 +89,7 @@ export default async function SettingsPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-[14px] font-semibold text-foreground">Workspace</h2>
-            <p className="mt-1 text-[12px] text-subtle">
-              Identifiers used by the API and the SDK.
-            </p>
+            <p className="mt-1 text-[12px] text-subtle">Identifiers used by the API and the SDK.</p>
           </div>
           <Badge>{workspace.slug}</Badge>
         </div>
@@ -158,7 +151,10 @@ export default async function SettingsPage() {
                 </tr>
               ) : (
                 projects.map((project) => (
-                  <tr key={project.id} className="border-b border-line/40 text-[12px] last:border-0">
+                  <tr
+                    key={project.id}
+                    className="border-b border-line/40 text-[12px] last:border-0"
+                  >
                     <td className="px-4 py-3">
                       <p className="text-foreground">{project.name}</p>
                       <p className="font-mono text-[10.5px] text-subtle">{project.slug}</p>
@@ -203,7 +199,9 @@ export default async function SettingsPage() {
         </div>
 
         <div className="mt-4">
-          <ApiKeyForm projects={projects.map((project) => ({ id: project.id, name: project.name }))} />
+          <ApiKeyForm
+            projects={projects.map((project) => ({ id: project.id, name: project.name }))}
+          />
         </div>
 
         <div className="mt-4 divide-y divide-line/50 overflow-hidden rounded-lg border border-line/70">
@@ -293,7 +291,7 @@ export default async function SettingsPage() {
             </li>
             <li className="flex gap-2">
               <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber" />
-              Billing requires Stripe keys and the `/v1/billing` webhook secret.
+              Billing requires a Polar access token and the `/v1/billing/webhook` signing secret.
             </li>
           </ul>
         </Card>

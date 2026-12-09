@@ -11,8 +11,8 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { projects } from "./projects";
 import { workspaces } from "./auth";
+import { projects } from "./projects";
 
 export const detectorHits = pgTable(
   "detector_hit",
@@ -61,8 +61,12 @@ export const findings = pgTable(
     dismissReason: text("dismiss_reason"),
     occurrences30d: integer("occurrences_30d").notNull().default(0),
     affectedTaskTypes: text("affected_task_types").array(),
-    wastedCost7dUsd: numeric("wasted_cost_7d_usd", { precision: 14, scale: 6 }).notNull().default("0"),
-    estMonthlySavingsUsd: numeric("est_monthly_savings_usd", { precision: 14, scale: 6 }).notNull().default("0"),
+    wastedCost7dUsd: numeric("wasted_cost_7d_usd", { precision: 14, scale: 6 })
+      .notNull()
+      .default("0"),
+    estMonthlySavingsUsd: numeric("est_monthly_savings_usd", { precision: 14, scale: 6 })
+      .notNull()
+      .default("0"),
     cpstDeltaUsd: numeric("cpst_delta_usd", { precision: 14, scale: 6 }),
     confidence: text("confidence").notNull().default("low"), // low, medium, high
     impactMethod: text("impact_method"), // human-readable formula

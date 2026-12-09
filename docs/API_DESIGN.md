@@ -160,3 +160,38 @@ LeanLoop audit: 48,211 spans, 3,904 traces, $1,284.20 spend, CPST $0.41 (inferre
  2  D7 Unused tool defs         3,904     $211.08     Remove 9 unused tools from 'act-step'
  3  D1 Agent loop                 412     $140.77     Cap steps at 12 for 'support-agent'
 ```
+
+## 9. Billing
+
+All billing endpoints except the webhook require a signed-in workspace session
+(`Authorization: Bearer <session-token>`). The webhook is authenticated by the
+Polar signature instead.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/v1/billing/plans` | Public plan catalog (price, span quota, features). |
+| GET | `/v1/billing/subscription` | Current plan, status, renewal date, usage. |
+| POST | `/v1/billing/subscription` | Create a Polar checkout for `early`, `starter` or `professional`. Enterprise returns `400` (sales-led). `early` returns `409` when all 30 seats are taken. |
+| GET | `/v1/billing/usage` | Metered spans for the current month and quota percentage. |
+| POST | `/v1/billing/portal` | Create a Polar customer-portal session. `404` when the workspace has no Polar customer. |
+| POST | `/v1/billing/cancel` | Schedule cancellation at period end; `immediate: true` cancels now. |
+| GET | `/v1/billing/estimate` | Monthly bill estimate for a plan and projected span count. |
+| POST | `/v1/billing/webhook` | Polar webhook. Verifies `webhook-id`, `webhook-timestamp` and `webhook-signature` against `POLAR_WEBHOOK_SECRET`; persists subscriptions and orders. |
+
+Environment variables:
+
+```
+POLAR_ACCESS_TOKEN       # organization access token
+POLAR_WEBHOOK_SECRET     # signing secret of the webhook endpoint
+POLAR_ENVIRONMENT        # "sandbox" or "production"
+POLAR_PRODUCT_EARLY
+POLAR_PRODUCT_STARTER
+POLAR_PRODUCT_PROFESSIONAL
+POLAR_PRODUCT_ENTERPRISE
+WEB_URL                  # checkout success and return origin
+```
+
+Span quota enforcement: ingest calls `assertSpanQuota` before accepting a batch.
+A batch that would cross `workspace.span_quota_monthly` returns `429` with
+`retry-after` set to the seconds until the next billing month. Accepted spans are
+recorded in `billing_usage` keyed by `YYYY-MM`.

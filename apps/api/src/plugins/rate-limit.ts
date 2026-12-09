@@ -1,38 +1,38 @@
-import { FastifyInstance } from "fastify";
+import { createHash } from "node:crypto";
 import fp from "fastify-plugin";
 import { createClient } from "redis";
+import { bearerToken } from "./auth";
 
-export const rateLimitPlugin = fp<{}>(async (app: FastifyInstance) => {
-  const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
-  const redis = createClient({ url: redisUrl });
+const incrementWithExpiry = `
+  local n = redis.call('INCR', KEYS[1])
+  if n == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+  return n
+`;
 
-  redis.on("error", (err) => app.log.error("Redis error:", err));
+export const rateLimitPlugin = fp(async (app) => {
+  const redis = createClient({ url: process.env.REDIS_URL || "redis://localhost:6379" });
+  redis.on("error", () => app.log.error("Rate limit Redis connection failed"));
   await redis.connect();
 
   app.addHook("onRequest", async (request, reply) => {
-    const apiKey = request.headers.authorization?.slice(7);
-    if (!apiKey) {
-      return; // Public endpoints, no rate limit
-    }
-
-    const key = `rate-limit:${apiKey}`;
-    const limit = 1000; // requests per minute
-    const window = 60; // seconds
-
-    const current = await redis.incr(key);
-    if (current === 1) {
-      await redis.expire(key, window);
-    }
-
-    if (current > limit) {
-      return reply.code(429).send({
-        error: "Rate limit exceeded",
-        retryAfter: window,
-      });
+    if (request.routeOptions.url === "/v1/health") return;
+    const token = bearerToken(request);
+    const subject = token ? `token:${token}` : `ip:${request.ip}`;
+    const key = `rate-limit:${createHash("sha256").update(subject).digest("hex")}`;
+    const window = 60;
+    const limit = token ? 1000 : 120;
+    const current = await redis.eval(incrementWithExpiry, {
+      keys: [key],
+      arguments: [String(window)],
+    });
+    if (Number(current) > limit) {
+      return reply
+        .header("Retry-After", String(window))
+        .code(429)
+        .send({ error: "Rate limit exceeded" });
     }
   });
-
   app.addHook("onClose", async () => {
-    await redis.disconnect();
+    await redis.close();
   });
 });

@@ -1,5 +1,6 @@
 import { DashboardShell } from "@/components/dashboard-shell";
 import { getFindings, getProjects, getUsageSummary, getWorkspaceContext } from "@/lib/data";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -10,20 +11,7 @@ export default async function DashboardRootLayout({
 }) {
   const workspace = await getWorkspaceContext();
 
-  if (!workspace) {
-    return (
-      <DashboardShell
-        workspaceName="No workspace yet"
-        plan="free"
-        findingsCount={0}
-        projectCount={0}
-        spanCount={0}
-        spanQuota={100_000}
-      >
-        {children}
-      </DashboardShell>
-    );
-  }
+  if (!workspace) redirect("/auth");
 
   const [allFindings, usage, projects] = await Promise.all([
     getFindings(workspace.workspaceId),

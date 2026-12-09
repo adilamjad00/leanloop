@@ -55,12 +55,13 @@ export default function DocsHome() {
       <div className="border-t border-border pt-8">
         <h2 className="text-2xl font-semibold mb-4">What is LeanLoop?</h2>
         <p className="text-muted-foreground mb-4">
-          LeanLoop detects waste in AI agents through real-time trace analysis. It identifies loops, redundant
-          calls, uncached prompts, oversized contexts, and more—then calculates cost impact and suggests fixes.
+          LeanLoop detects waste in AI agents through real-time trace analysis. It identifies loops,
+          redundant calls, uncached prompts, oversized contexts, and more—then calculates cost
+          impact and suggests fixes.
         </p>
         <p className="text-muted-foreground mb-4">
-          The platform measures success via <strong>Cost Per Successful Task (CPST)</strong>, a metric that
-          combines cost efficiency with outcome quality.
+          The platform measures success via <strong>Cost Per Successful Task (CPST)</strong>, a
+          metric that combines cost efficiency with outcome quality.
         </p>
       </div>
 
@@ -68,23 +69,24 @@ export default function DocsHome() {
         <h3 className="font-semibold mb-2">Core Concepts</h3>
         <ul className="space-y-2 text-sm text-muted-foreground">
           <li>
-            <strong>Trace:</strong> A complete record of an agent run, including all spans (LLM calls, tool
-            invocations, logic branches).
+            <strong>Trace:</strong> A complete record of an agent run, including all spans (LLM
+            calls, tool invocations, logic branches).
           </li>
           <li>
-            <strong>Detector:</strong> A rule engine that identifies specific waste patterns (e.g., repeated
-            tool calls, long context windows).
+            <strong>Detector:</strong> A rule engine that identifies specific waste patterns (e.g.,
+            repeated tool calls, long context windows).
           </li>
           <li>
-            <strong>Finding:</strong> A waste issue grouped by fingerprint, with estimated monthly savings and
-            suggested fixes.
+            <strong>Finding:</strong> A waste issue grouped by fingerprint, with estimated monthly
+            savings and suggested fixes.
           </li>
           <li>
-            <strong>CPST:</strong> Cost Per Successful Task = total cost / successful outcomes. Lower is better.
+            <strong>CPST:</strong> Cost Per Successful Task = total cost / successful outcomes.
+            Lower is better.
           </li>
           <li>
-            <strong>Replay:</strong> Test a fix on historical traces to verify it improves cost without harming
-            accuracy.
+            <strong>Replay:</strong> Test a fix on historical traces to verify it improves cost
+            without harming accuracy.
           </li>
         </ul>
       </div>

@@ -1,4 +1,6 @@
-import Link from "next/link";
+import { Badge, Card, EmptyState, Meter } from "@/components/ui";
+import { getFindings, getWorkspaceContext } from "@/lib/data";
+import { detectorLabel, formatNumber, formatRelative, formatUsd } from "@/lib/format";
 import {
   ArrowRight,
   CheckCircle2,
@@ -9,9 +11,7 @@ import {
   ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
-import { Badge, Card, EmptyState, Meter } from "@/components/ui";
-import { getFindings, getWorkspaceContext } from "@/lib/data";
-import { detectorLabel, formatNumber, formatRelative, formatUsd } from "@/lib/format";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -207,7 +207,12 @@ export default async function FindingsPage({
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[14px] font-medium text-foreground">{finding.title}</h2>
+                      <Link
+                        href={`/dashboard/findings/${finding.id}`}
+                        className="text-[14px] font-medium text-foreground hover:text-brand-200"
+                      >
+                        {finding.title}
+                      </Link>
                       <Badge tone={statusTone(finding.status)}>{finding.status}</Badge>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-subtle">
@@ -216,6 +221,14 @@ export default async function FindingsPage({
                       </span>
                       <span>{formatNumber(finding.occurrences30d)} occurrences / 30d</span>
                       <span>{finding.confidence} confidence</span>
+                      {finding.sampleTraceIds[0] && (
+                        <Link
+                          href={`/dashboard/traces/${encodeURIComponent(finding.sampleTraceIds[0])}`}
+                          className="text-cyan hover:underline"
+                        >
+                          View example trace
+                        </Link>
+                      )}
                       <span>last seen {formatRelative(finding.lastSeenAt)}</span>
                       {finding.taskTypes.length > 0 && (
                         <span className="truncate">{finding.taskTypes.slice(0, 3).join(", ")}</span>

@@ -40,7 +40,7 @@ const BUILTIN_PATTERNS: Record<string, RegExp> = {
 export function redactText(
   text: string,
   rules: RedactionRule[] = [],
-  replacement: string = "***REDACTED***",
+  replacement = "***REDACTED***",
 ): string {
   let result = text;
 
@@ -66,7 +66,7 @@ export function redactText(
 export function redactObject(
   obj: unknown,
   rules: RedactionRule[] = [],
-  replacement: string = "***REDACTED***",
+  replacement = "***REDACTED***",
 ): unknown {
   if (typeof obj === "string") {
     return redactText(obj, rules, replacement);
@@ -108,10 +108,10 @@ export function redactObject(
 
 export function getDefaultRedactionRules(): RedactionRule[] {
   return [
-    { type: "regex", pattern: BUILTIN_PATTERNS.email!.source },
-    { type: "regex", pattern: BUILTIN_PATTERNS.creditCard!.source },
-    { type: "regex", pattern: BUILTIN_PATTERNS.apiKey!.source },
-    { type: "regex", pattern: BUILTIN_PATTERNS.jwt!.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.email?.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.creditCard?.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.apiKey?.source },
+    { type: "regex", pattern: BUILTIN_PATTERNS.jwt?.source },
     { type: "path", path: "password" },
     { type: "path", path: "apiKey" },
     { type: "path", path: "secret" },

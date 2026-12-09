@@ -19,7 +19,7 @@ Target: usable by design partners in 8 weeks of focused solo work with Claude Co
 | Fix delivery | Patch export (Markdown + code snippets) |
 | CLI | `audit`, `login`, `push` |
 | SDK | TypeScript: init, OpenAI and Anthropic wrappers, task helper, tool span helper |
-| Billing | Plan limits enforced (manual plan assignment; Stripe is P1) |
+| Billing | Plan limits enforced (manual plan assignment; Polar billing is P1) |
 
 ## 3. Out of scope for MVP
 

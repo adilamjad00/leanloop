@@ -1,16 +1,20 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-  createUploadSession,
   completeUpload,
-  getUploadSession,
+  createUploadSession,
   getUploadProgress,
+  getUploadSession,
 } from "../services/file-upload";
 
 const completeUploadSchema = z.object({
-  uploadId: z.string().uuid(),
+  uploadId: z.guid(),
   fileSize: z.number().int().positive(),
 });
+
+function getUploadProject(request: FastifyRequest) {
+  return request.projectKey?.scopes.includes("ingest") ? request.projectKey.projectId : null;
+}
 
 export async function filesRoute(app: FastifyInstance) {
   // Request signed upload URL
@@ -18,8 +22,6 @@ export async function filesRoute(app: FastifyInstance) {
     "/v1/files/upload/request",
     {
       schema: {
-        description: "Request a signed URL for file upload",
-        tags: ["files"],
         body: {
           type: "object",
           required: ["projectId"],
@@ -30,7 +32,11 @@ export async function filesRoute(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-      const { projectId } = request.body as any;
+      const { projectId } = request.body;
+      const authorizedProject = getUploadProject(request);
+      if (!authorizedProject) return reply.code(401).send({ error: "Project ingest key required" });
+      if (projectId !== authorizedProject)
+        return reply.code(403).send({ error: "Project access denied" });
 
       try {
         const session = await createUploadSession(projectId);
@@ -40,11 +46,10 @@ export async function filesRoute(app: FastifyInstance) {
           uploadUrl: session.uploadUrl,
           expiresAt: session.expiresAt,
           maxFileSize: 200 * 1024 * 1024, // 200 MB
-          instructions:
-            "PUT your JSONL file to the uploadUrl. Call /complete after upload.",
+          instructions: "PUT your JSONL file to the uploadUrl. Call /complete after upload.",
         });
-      } catch (error) {
-        request.log.error(error);
+      } catch (_error) {
+        request.log.warn("Object upload request failed");
         return reply.code(500).send({
           error: "Failed to create upload session",
         });
@@ -56,21 +61,22 @@ export async function filesRoute(app: FastifyInstance) {
   app.post<{ Body: z.infer<typeof completeUploadSchema> }>(
     "/v1/files/upload/complete",
     {
-      schema: {
-        description: "Complete file upload and start import",
-        tags: ["files"],
-      },
+      schema: {},
     },
     async (request, reply) => {
-      const body = request.body as any;
+      const body = request.body as Record<string, unknown>;
 
       try {
         const validated = completeUploadSchema.parse(body);
 
-        const session = await completeUpload(
-          validated.uploadId,
-          validated.fileSize,
-        );
+        const authorizedProject = getUploadProject(request);
+        if (!authorizedProject)
+          return reply.code(401).send({ error: "Project ingest key required" });
+        const pending = await getUploadSession(validated.uploadId);
+        if (!pending || pending.projectId !== authorizedProject) {
+          return reply.code(404).send({ error: "Upload session not found" });
+        }
+        const session = await completeUpload(validated.uploadId, validated.fileSize);
 
         if (!session) {
           return reply.code(404).send({
@@ -91,7 +97,7 @@ export async function filesRoute(app: FastifyInstance) {
         if (error instanceof z.ZodError) {
           return reply.code(400).send({
             error: "Validation failed",
-            details: error.errors,
+            details: error.issues,
           });
         }
         throw error;
@@ -104,8 +110,6 @@ export async function filesRoute(app: FastifyInstance) {
     "/v1/files/upload/:uploadId/progress",
     {
       schema: {
-        description: "Get upload progress",
-        tags: ["files"],
         params: {
           type: "object",
           required: ["uploadId"],
@@ -119,12 +123,13 @@ export async function filesRoute(app: FastifyInstance) {
       const { uploadId } = request.params as { uploadId: string };
 
       try {
+        const authorizedProject = getUploadProject(request);
+        if (!authorizedProject)
+          return reply.code(401).send({ error: "Project ingest key required" });
         const session = await getUploadSession(uploadId);
 
-        if (!session) {
-          return reply.code(404).send({
-            error: "Upload session not found",
-          });
+        if (!session || session.projectId !== authorizedProject) {
+          return reply.code(404).send({ error: "Upload session not found" });
         }
 
         const progress = getUploadProgress(uploadId);
@@ -136,8 +141,8 @@ export async function filesRoute(app: FastifyInstance) {
           fileSize: session.fileSize,
           uploadedAt: session.uploadedAt,
         };
-      } catch (error) {
-        request.log.error(error);
+      } catch (_error) {
+        request.log.warn("Object upload request failed");
         return reply.code(500).send({
           error: "Failed to get upload progress",
         });

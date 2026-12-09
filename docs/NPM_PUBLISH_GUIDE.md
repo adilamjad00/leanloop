@@ -121,7 +121,7 @@ This lets users verify:
    ### Features
    - Multi-tenant support
    - OTLP integration
-   - Stripe billing
+   - Polar billing
    ```
 
 4. **Commit and tag**

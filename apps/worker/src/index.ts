@@ -1,6 +1,5 @@
 import { Queue, Worker } from "bullmq";
 import pino from "pino";
-import { createClient } from "redis";
 import {
   aggregateProcessor,
   assembleProcessor,
@@ -12,8 +11,10 @@ import {
   retentionProcessor,
   rollupProcessor,
 } from "./processors";
+import { scheduleRetentionJobs } from "./services/retention-scheduler";
 
 const logger = pino({
+  level: process.env.LOG_LEVEL || "info",
   redact: {
     paths: ["request.body", "response.content"],
     remove: true,
@@ -21,18 +22,28 @@ const logger = pino({
 });
 
 const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
-const redis = createClient({ url: redisUrl });
 
 async function setupQueues() {
-  await redis.connect();
+  const redis = new URL(redisUrl);
+  const connection = {
+    host: redis.hostname,
+    port: Number(redis.port || 6379),
+    username: redis.username ? decodeURIComponent(redis.username) : undefined,
+    password: redis.password ? decodeURIComponent(redis.password) : undefined,
+    db: Number(redis.pathname.slice(1) || 0),
+    tls: redis.protocol === "rediss:" ? {} : undefined,
+  };
 
-  const connection = redis;
+  const ingestConcurrency = Number(process.env.INGEST_CONCURRENCY ?? 10);
+  if (!Number.isSafeInteger(ingestConcurrency) || ingestConcurrency < 1) {
+    throw new Error("INGEST_CONCURRENCY must be a positive integer");
+  }
 
   // Create workers
   const workers = [
     new Worker("ingest-batch", ingestBatchProcessor, {
       connection,
-      concurrency: 10,
+      concurrency: ingestConcurrency,
     }),
     new Worker("assemble", assembleProcessor, {
       connection,
@@ -68,10 +79,19 @@ async function setupQueues() {
     }),
   ];
 
+  if (process.env.RETENTION_ENABLED === "true") {
+    const retentionQueue = new Queue("retention", { connection });
+    try {
+      await scheduleRetentionJobs(retentionQueue);
+    } finally {
+      await retentionQueue.close();
+    }
+  }
+
   // Event handlers
   for (const worker of workers) {
     worker.on("completed", (job) => {
-      logger.info({ jobId: job.id, queue: job.queueName, status: "completed" });
+      logger.debug({ jobId: job.id, queue: job.queueName, status: "completed" });
     });
 
     worker.on("failed", (job, err) => {
@@ -85,7 +105,6 @@ async function setupQueues() {
   process.on("SIGTERM", async () => {
     logger.info("Shutting down workers...");
     await Promise.all(workers.map((w) => w.close()));
-    await redis.disconnect();
     process.exit(0);
   });
 }

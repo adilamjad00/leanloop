@@ -1,23 +1,40 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
-import { Type } from "@sinclair/typebox";
-import { createRepos } from "@leanloop/db";
 import {
-  createStripeCustomer,
-  createSubscription,
-  updateSubscription,
+  type BillingPlanId,
+  EARLY_ADOPTER_SEAT_LIMIT,
+  estimateMonthlyBill,
+  plans,
+} from "@leanloop/core";
+import { createRepos } from "@leanloop/db";
+import { Type } from "@sinclair/typebox";
+import {
   cancelSubscription,
+  createCheckoutSession,
   createPortalSession,
-  verifyWebhookSignature,
   handleWebhook,
-} from "../services/stripe";
-import { getPlan, calculateMonthlyCost, estimateMonthlyBill } from "@leanloop/core";
+  isPolarConfigured,
+  verifyPolarWebhook,
+} from "../services/polar";
+
+const planFeaturesSchema = Type.Object({
+  maxProjects: Type.Integer(),
+  maxApiKeys: Type.Integer(),
+  dataRetention: Type.Integer(),
+  replayLab: Type.Boolean(),
+  customIntegrations: Type.Boolean(),
+  sso: Type.Boolean(),
+  support: Type.String(),
+});
 
 const planResponseSchema = Type.Object({
   id: Type.String(),
   name: Type.String(),
+  description: Type.String(),
   priceUsd: Type.Number(),
+  billingPeriod: Type.String(),
   spansIncluded: Type.Integer(),
-  features: Type.Object({}),
+  costPerExtraSpan: Type.Number(),
+  features: planFeaturesSchema,
 });
 
 const subscriptionResponseSchema = Type.Object({
@@ -25,11 +42,33 @@ const subscriptionResponseSchema = Type.Object({
   planId: Type.String(),
   status: Type.String(),
   currentPeriodEnd: Type.Optional(Type.String({ format: "date-time" })),
+  cancelAtPeriodEnd: Type.Boolean(),
   spansUsedThisMonth: Type.Integer(),
 });
 
+const usageResponseSchema = Type.Object({
+  month: Type.String(),
+  planId: Type.String(),
+  spansUsed: Type.Integer(),
+  spansIncluded: Type.Integer(),
+  percentUsed: Type.Number(),
+});
+
+const errorSchema = Type.Object({ error: Type.String() });
+
+const planIdSchema = Type.String({
+  enum: ["early", "starter", "professional", "enterprise"],
+});
+
+function currentMonth(now = new Date()): string {
+  return now.toISOString().slice(0, 7);
+}
+
+function webBaseUrl(): string {
+  return process.env.WEB_URL || "http://localhost:3000";
+}
+
 export const billingPlugin: FastifyPluginAsyncTypebox = async (fastify) => {
-  // GET /v1/billing/plans - List available plans
   fastify.get(
     "/v1/billing/plans",
     {
@@ -39,91 +78,114 @@ export const billingPlugin: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       },
     },
-    async (request, reply) => {
-      const plans = [
-        {
-          id: "starter",
-          name: "Starter",
-          priceUsd: 29,
-          spansIncluded: 100_000,
-          features: { support: "community", replayLab: false },
-        },
-        {
-          id: "professional",
-          name: "Professional",
-          priceUsd: 99,
-          spansIncluded: 1_000_000,
-          features: { support: "email", replayLab: true },
-        },
-        {
-          id: "enterprise",
-          name: "Enterprise",
-          priceUsd: 0,
-          spansIncluded: 10_000_000,
-          features: { support: "priority", replayLab: true },
-        },
-      ];
-
-      return reply.send(plans);
+    async (_request, reply) => {
+      return reply.send(
+        Object.values(plans).map((plan) => ({
+          id: plan.id,
+          name: plan.name,
+          description: plan.description,
+          priceUsd: plan.priceUsd,
+          billingPeriod: plan.billingPeriod,
+          spansIncluded: plan.spansIncluded,
+          costPerExtraSpan: plan.costPerExtraSpan,
+          features: plan.features,
+        })),
+      );
     },
   );
 
-  // GET /v1/billing/subscription - Get workspace subscription
   fastify.get(
     "/v1/billing/subscription",
     {
       schema: {
-        querystring: Type.Object({
-          projectId: Type.String({ format: "uuid" }),
-        }),
         response: {
           200: subscriptionResponseSchema,
-          404: Type.Object({ error: Type.String() }),
+          401: errorSchema,
         },
       },
     },
     async (request, reply) => {
       const workspaceId = request.workspaceId;
-
       if (!workspaceId) {
-        return reply.code(401).send({ error: "Unauthorized" });
+        return reply.code(401).send({ error: "Workspace session required" });
       }
 
-      const { projectId } = request.query as { projectId: string };
       const repos = createRepos({ workspaceId });
+      const [workspace, subscription] = await Promise.all([
+        repos.getWorkspace(),
+        repos.getBillingSubscription(),
+      ]);
+      const spansUsed = await repos.getBillingUsage(currentMonth());
 
-      // Verify project ownership
-      const project = await repos.getProject(projectId);
-      if (!project) {
-        return reply.code(404).send({ error: "Project not found" });
+      if (!subscription) {
+        return reply.send({
+          id: "none",
+          planId: workspace?.plan ?? "free",
+          status: "free",
+          cancelAtPeriodEnd: false,
+          spansUsedThisMonth: spansUsed,
+        });
       }
 
-      // For now, return a trial subscription
-      // TODO: Query actual subscription from database
       return reply.send({
-        id: "sub_trial",
-        planId: "starter",
-        status: "trialing",
-        currentPeriodEnd: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-        spansUsedThisMonth: 0,
+        id: subscription.polarSubscriptionId,
+        planId: subscription.planId,
+        status: subscription.status,
+        currentPeriodEnd: subscription.currentPeriodEnd?.toISOString(),
+        cancelAtPeriodEnd: subscription.cancelAtPeriodEnd === "true",
+        spansUsedThisMonth: spansUsed,
       });
     },
   );
 
-  // POST /v1/billing/subscription - Create or upgrade subscription
+  fastify.get(
+    "/v1/billing/usage",
+    {
+      schema: {
+        response: {
+          200: usageResponseSchema,
+          401: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const workspaceId = request.workspaceId;
+      if (!workspaceId) {
+        return reply.code(401).send({ error: "Workspace session required" });
+      }
+
+      const repos = createRepos({ workspaceId });
+      const [workspace, subscription] = await Promise.all([
+        repos.getWorkspace(),
+        repos.getBillingSubscription(),
+      ]);
+      const spansUsed = await repos.getBillingUsage(currentMonth());
+      const spansIncluded = workspace?.spanQuotaMonthly ?? 100_000;
+
+      return reply.send({
+        month: currentMonth(),
+        planId: subscription?.planId ?? workspace?.plan ?? "free",
+        spansUsed,
+        spansIncluded,
+        percentUsed: spansIncluded > 0 ? Math.round((spansUsed / spansIncluded) * 1000) / 10 : 0,
+      });
+    },
+  );
+
   fastify.post(
     "/v1/billing/subscription",
     {
       schema: {
-        body: Type.Object({
-          planId: Type.String({ enum: ["starter", "professional", "enterprise"] }),
-        }),
+        body: Type.Object({ planId: planIdSchema }),
         response: {
           200: Type.Object({
-            clientSecret: Type.String(),
-            checkoutUrl: Type.Optional(Type.String()),
+            checkoutUrl: Type.String(),
+            clientSecret: Type.Optional(Type.String()),
           }),
-          400: Type.Object({ error: Type.String() }),
+          400: errorSchema,
+          401: errorSchema,
+          409: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -132,76 +194,133 @@ export const billingPlugin: FastifyPluginAsyncTypebox = async (fastify) => {
       const userEmail = request.userEmail;
 
       if (!workspaceId || !userEmail) {
-        return reply.code(401).send({ error: "Unauthorized" });
+        return reply.code(401).send({ error: "Workspace session required" });
       }
 
-      const { planId } = request.body as { planId: string };
+      if (!isPolarConfigured()) {
+        return reply.code(503).send({ error: "Billing is not configured in this environment" });
+      }
+
+      const { planId: rawPlanId } = request.body;
+      const planId = rawPlanId as BillingPlanId;
+      if (planId === "enterprise") {
+        return reply.code(400).send({ error: "Enterprise plans are handled by sales" });
+      }
 
       try {
-        const plan = getPlan(planId as any);
+        if (planId === "early") {
+          const taken = await createRepos({ workspaceId }).countBillingSubscriptionsByPlan("early");
+          if (taken >= EARLY_ADOPTER_SEAT_LIMIT) {
+            return reply
+              .code(409)
+              .send({ error: "All early-adopter seats are taken. Choose Starter." });
+          }
+        }
 
-        // Create Stripe customer
-        const customer = await createStripeCustomer(userEmail, workspaceId);
-
-        // Create subscription
-        const subscription = await createSubscription(
-          customer.id,
-          plan.stripePriceId,
+        const session = await createCheckoutSession({
           workspaceId,
-        );
-
-        // TODO: Store subscription in database
-
-        return reply.send({
-          clientSecret: "checkout_secret",
-          checkoutUrl: `https://checkout.stripe.com/pay/${subscription.id}`,
+          email: userEmail,
+          planId,
+          successUrl: `${webBaseUrl()}/dashboard/billing?checkout=success`,
+          returnUrl: `${webBaseUrl()}/dashboard/billing?checkout=cancelled`,
         });
+        if (!session.url) {
+          return reply.code(503).send({ error: "Polar did not return a checkout URL" });
+        }
+        return reply.send({ checkoutUrl: session.url });
       } catch (error) {
-        return reply.code(400).send({ error: "Failed to create subscription" });
+        request.log.error(
+          { errorType: error instanceof Error ? error.name : "unknown" },
+          "Checkout failed",
+        );
+        return reply.code(503).send({ error: "Could not start checkout" });
       }
     },
   );
 
-  // POST /v1/billing/portal - Get customer portal URL
   fastify.post(
     "/v1/billing/portal",
     {
       schema: {
+        body: Type.Optional(Type.Object({ returnUrl: Type.Optional(Type.String()) })),
         response: {
           200: Type.Object({ portalUrl: Type.String() }),
-          404: Type.Object({ error: Type.String() }),
+          401: errorSchema,
+          404: errorSchema,
+          503: errorSchema,
         },
       },
     },
     async (request, reply) => {
       const workspaceId = request.workspaceId;
-
       if (!workspaceId) {
-        return reply.code(401).send({ error: "Unauthorized" });
+        return reply.code(401).send({ error: "Workspace session required" });
+      }
+      if (!isPolarConfigured()) {
+        return reply.code(503).send({ error: "Billing is not configured in this environment" });
       }
 
-      const repos = createRepos({ workspaceId });
-
-      // TODO: Get Stripe customer ID from database
-      const customerId = "cus_placeholder";
-      const returnUrl = `${process.env.WEB_URL || "http://localhost:3000"}/dashboard/billing`;
-
+      const returnUrl = request.body?.returnUrl ?? `${webBaseUrl()}/dashboard/billing`;
       try {
-        const portalUrl = await createPortalSession(customerId, returnUrl);
+        const portalUrl = await createPortalSession(workspaceId, returnUrl);
+        if (!portalUrl) {
+          return reply.code(404).send({ error: "No Polar customer for this workspace" });
+        }
         return reply.send({ portalUrl });
       } catch (error) {
-        return reply.code(404).send({ error: "Subscription not found" });
+        request.log.error(
+          { errorType: error instanceof Error ? error.name : "unknown" },
+          "Portal failed",
+        );
+        return reply.code(503).send({ error: "Could not open the customer portal" });
       }
     },
   );
 
-  // GET /v1/billing/estimate - Estimate bill for projected spans
+  fastify.post(
+    "/v1/billing/cancel",
+    {
+      schema: {
+        body: Type.Optional(Type.Object({ immediate: Type.Optional(Type.Boolean()) })),
+        response: {
+          200: Type.Object({ status: Type.String() }),
+          401: errorSchema,
+          404: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const workspaceId = request.workspaceId;
+      if (!workspaceId) {
+        return reply.code(401).send({ error: "Workspace session required" });
+      }
+      if (!isPolarConfigured()) {
+        return reply.code(503).send({ error: "Billing is not configured in this environment" });
+      }
+
+      try {
+        const updated = await cancelSubscription(workspaceId, request.body?.immediate ?? false);
+        if (!updated) {
+          return reply.code(404).send({ error: "No active subscription" });
+        }
+        return reply.send({ status: updated.status });
+      } catch (error) {
+        request.log.error(
+          { errorType: error instanceof Error ? error.name : "unknown" },
+          "Cancel failed",
+        );
+        return reply.code(503).send({ error: "Could not cancel the subscription" });
+      }
+    },
+  );
+
   fastify.get(
     "/v1/billing/estimate",
     {
       schema: {
         querystring: Type.Object({
-          planId: Type.String({ enum: ["starter", "professional", "enterprise"] }),
+          planId: planIdSchema,
           projectedSpans: Type.Integer({ minimum: 0 }),
         }),
         response: {
@@ -210,6 +329,7 @@ export const billingPlugin: FastifyPluginAsyncTypebox = async (fastify) => {
             overage: Type.Number(),
             total: Type.Number(),
           }),
+          400: errorSchema,
         },
       },
     },
@@ -218,44 +338,65 @@ export const billingPlugin: FastifyPluginAsyncTypebox = async (fastify) => {
         planId: string;
         projectedSpans: number;
       };
-
-      try {
-        const estimate = estimateMonthlyBill(planId as any, projectedSpans);
-        return reply.send({
-          basePlanCost: estimate.basePlanCost,
-          overage: estimate.overage,
-          total: estimate.total,
-        });
-      } catch (error) {
+      if (!(planId in plans)) {
         return reply.code(400).send({ error: "Invalid plan ID" });
       }
+
+      const id = planId as BillingPlanId;
+      const estimate = estimateMonthlyBill(id, projectedSpans);
+      return reply.send({
+        basePlanCost: estimate.basePlanCost,
+        overage: estimate.overage,
+        total: estimate.total,
+      });
     },
   );
 
-  // POST /v1/billing/webhook - Stripe webhook
   fastify.post(
     "/v1/billing/webhook",
     {
       schema: {
         response: {
           200: Type.Object({ received: Type.Boolean() }),
-          400: Type.Object({ error: Type.String() }),
+          400: errorSchema,
+          503: errorSchema,
         },
       },
     },
     async (request, reply) => {
-      const signature = request.headers["stripe-signature"] as string;
-      const body = request.rawBody as string;
+      const webhookId = request.headers["webhook-id"];
+      const webhookTimestamp = request.headers["webhook-timestamp"];
+      const webhookSignature = request.headers["webhook-signature"];
 
-      if (!signature) {
-        return reply.code(400).send({ error: "Missing signature" });
+      if (typeof webhookId !== "string" || !webhookId) {
+        return reply.code(400).send({ error: "Missing webhook-id header" });
+      }
+      if (typeof webhookTimestamp !== "string" || !webhookTimestamp) {
+        return reply.code(400).send({ error: "Missing webhook-timestamp header" });
+      }
+      if (typeof webhookSignature !== "string" || !webhookSignature) {
+        return reply.code(400).send({ error: "Missing webhook-signature header" });
+      }
+      if (!request.rawBody) {
+        return reply.code(400).send({ error: "Raw request body unavailable" });
+      }
+      if (!process.env.POLAR_WEBHOOK_SECRET || !isPolarConfigured()) {
+        return reply.code(503).send({ error: "Billing webhook is not configured" });
       }
 
       try {
-        const event = verifyWebhookSignature(body, signature);
+        const event = await verifyPolarWebhook(request.rawBody, {
+          id: webhookId,
+          timestamp: webhookTimestamp,
+          signature: webhookSignature,
+        });
         await handleWebhook(event);
         return reply.send({ received: true });
       } catch (error) {
+        request.log.warn(
+          { errorType: error instanceof Error ? error.name : "unknown" },
+          "Rejected Polar webhook",
+        );
         return reply.code(400).send({ error: "Invalid signature" });
       }
     },

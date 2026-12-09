@@ -8,7 +8,9 @@ export interface AssembleJob {
   traceId: string;
 }
 
-export async function assembleProcessor(job: Job<AssembleJob>) {
+export async function assembleProcessor(
+  job: Job<AssembleJob>,
+): Promise<{ traceId: string; outcome: string; spanCount: number }> {
   const { workspaceId, projectId, traceId } = job.data;
 
   console.log(`[assemble] Processing trace ${traceId}`);
@@ -25,23 +27,25 @@ export async function assembleProcessor(job: Job<AssembleJob>) {
 
     // Assemble trace graph
     const traceGraph = assembleTrace({
+      projectId,
+      traceId,
       // biome-ignore lint/suspicious/noExplicitAny: Type comes from database layer
       spans: spans as any,
       taskType: trace.taskType || undefined,
     });
 
-    // Infer outcome (4-level fallback)
+    // Infer outcome (4-level fallback) from span status until detection runs.
     const outcome = inferOutcome({
       trace: traceGraph,
-      hits: [], // Will be populated after detection
+      hasErrors: traceGraph.spans.some((span) => span.status === "error"),
     });
 
     // Update trace with assembled state
-    await repos.updateTrace?.(traceId, projectId, {
+    await repos.updateTrace(traceId, projectId, {
       assembledAt: new Date(),
       outcome: outcome.outcome,
-      outcomeSource: outcome.source,
-      totalCostUsd: traceGraph.totalCostUsd,
+      outcomeSource: outcome.source ?? undefined,
+      totalCostUsd: traceGraph.totalCostUsd.toFixed(6),
     });
 
     console.log(`[assemble] Assembled trace ${traceId}, outcome: ${outcome.outcome}`);

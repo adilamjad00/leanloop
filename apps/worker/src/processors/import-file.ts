@@ -1,7 +1,6 @@
 // TODO: Move to shared services package
 // import { streamJsonlFromS3 } from "@leanloop/api/services/file-upload";
 // import { enqueueIngestJob, processIngestBatch } from "@leanloop/api/services/ingest";
-import { ingestBatchSchema } from "@leanloop/core/schemas/ingest";
 import type { Job } from "bullmq";
 
 export interface ImportFileJob {
@@ -12,10 +11,10 @@ export interface ImportFileJob {
 }
 
 export async function importFileProcessor(job: Job<ImportFileJob>) {
-  const { workspaceId, projectId, s3Key, uploadId } = job.data;
+  const { s3Key } = job.data;
 
   console.log(`[import-file] Starting import from ${s3Key}`);
-  console.log(`[import-file] TODO: Implement file import processor`);
+  console.log("[import-file] TODO: Implement file import processor");
 
   // TODO: Implement file import processor
   // This processor currently disabled due to cross-app imports
@@ -28,7 +27,7 @@ export async function importFileProcessor(job: Job<ImportFileJob>) {
       errorCount: 0,
     };
   } catch (error) {
-    console.error(`[import-file] Error:`, error);
+    console.error("[import-file] Error:", error);
     throw error;
   }
 }

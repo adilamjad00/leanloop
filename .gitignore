@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-pnpm-lock.yaml
 .pnpm-debug.log
 
 # Build outputs
@@ -8,6 +7,9 @@ dist/
 build/
 .next/
 coverage/
+# tsc sometimes emits next to sources when a package tsconfig lacks outDir
+packages/*/src/**/*.js
+packages/*/src/**/*.d.ts
 
 # IDE
 .vscode/
@@ -27,8 +29,12 @@ coverage/
 # OS
 Thumbs.db
 
+# Turbo cache
+.turbo/
+
 # Logs
 *.log
+lint-output.txt
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

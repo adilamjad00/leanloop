@@ -21,7 +21,8 @@ export function detect(trace: TraceGraph, config: D8Config = defaultConfig): Det
   // Find error sequences
   let i = 0;
   while (i < trace.spans.length) {
-    const span = trace.spans[i]!;
+    const span = trace.spans[i];
+    if (!span) break;
 
     if (span.status === "error" && (span.kind === "llm" || span.kind === "tool")) {
       const baseHash = span.inputHash || `${span.kind}:${span.name}`;
@@ -30,12 +31,13 @@ export function detect(trace: TraceGraph, config: D8Config = defaultConfig): Det
 
       // Look ahead for retries with same input
       while (j < trace.spans.length && sequence.length < 10) {
-        const nextSpan = trace.spans[j]!;
+        const nextSpan = trace.spans[j];
+        if (!nextSpan) break;
         const nextHash = nextSpan.inputHash || `${nextSpan.kind}:${nextSpan.name}`;
 
         // Check if retry: same kind and name, same or similar hash
         if (nextSpan.kind === span.kind && nextSpan.name === span.name && nextHash === baseHash) {
-          const lastSeqSpan = sequence[sequence.length - 1]!;
+          const lastSeqSpan = sequence[sequence.length - 1];
           const timeSinceLastError = nextSpan.startTime - (lastSeqSpan?.endTime || 0);
 
           if (nextSpan.status === "error") {

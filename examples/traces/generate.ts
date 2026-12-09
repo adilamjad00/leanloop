@@ -106,17 +106,14 @@ function generateTrace(
   spans.push(rootSpan);
 
   // Generate LLM and tool spans
-  let llmSequence = 0;
-  let lastInputHash = "";
-  let hasLoop = rng.next() < config.loopRate;
-  let loopCount = 0;
+  const hasLoop = rng.next() < config.loopRate;
+  let loopStep: Span | undefined;
 
   for (let i = 0; i < config.spansPerTrace; i++) {
     currentTime += rng.range(100, 500);
 
     // Create LLM span
-    const inputHash = hasLoop && loopCount < 3 ? lastInputHash : generateHash(`input_${i}`, i);
-    lastInputHash = inputHash;
+    const inputHash = generateHash(`input_${i}`, i);
 
     const llmSpan: Span = {
       spanId: `sp_${traceId}_llm_${i}`,
@@ -148,6 +145,12 @@ function generateTrace(
           : [{ name: "search", tokens: 150 }],
       attributes: {},
     };
+    if (hasLoop && i < 3) {
+      if (!loopStep) loopStep = llmSpan;
+      llmSpan.inputHash = loopStep.inputHash;
+      llmSpan.outputHash = loopStep.outputHash;
+      llmSpan.toolCallsRequested = loopStep.toolCallsRequested;
+    }
     spans.push(llmSpan);
 
     // Create tool span
@@ -167,12 +170,6 @@ function generateTrace(
     };
     spans.push(toolSpan);
 
-    if (hasLoop && loopCount < 3) {
-      loopCount++;
-    } else if (loopCount > 0) {
-      hasLoop = false;
-      loopCount = 0;
-    }
   }
 
   // Update root span end time

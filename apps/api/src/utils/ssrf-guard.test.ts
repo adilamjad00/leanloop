@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
-import { validateUrl, validateRedirectUrl } from "./ssrf-guard";
+import { describe, expect, it } from "vitest";
+import { validateRedirectUrl, validateUrl } from "./ssrf-guard";
 
 describe("SSRF Guard", () => {
   describe("validateUrl", () => {
@@ -106,9 +106,7 @@ describe("SSRF Guard", () => {
     });
 
     it("should block URLs not in allowlist", () => {
-      const result = validateRedirectUrl("https://evil.com", [
-        "https://app.example.com",
-      ]);
+      const result = validateRedirectUrl("https://evil.com", ["https://app.example.com"]);
       expect(result.valid).toBe(false);
     });
 

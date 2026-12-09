@@ -1,19 +1,24 @@
 "use server";
 
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { getWorkspaceContext } from "@/lib/data";
 import { createRepos } from "@leanloop/db";
 import { z } from "zod";
 
 const pepper = process.env.API_KEY_PEPPER || "dev-pepper";
 
 const createApiKeySchema = z.object({
-  projectId: z.string().uuid().optional(),
+  projectId: z.guid().optional(),
   name: z.string().min(1).max(100),
   scopes: z.array(z.enum(["ingest", "read"])).min(1),
 });
 
 export async function createApiKey(workspaceId: string, input: z.infer<typeof createApiKeySchema>) {
   try {
+    const workspace = await getWorkspaceContext();
+    if (workspace?.workspaceId !== workspaceId || !["owner", "admin"].includes(workspace.role)) {
+      return { success: false, error: "Workspace administrator access is required" };
+    }
     const validated = createApiKeySchema.parse(input);
 
     // Generate random key
@@ -25,6 +30,9 @@ export async function createApiKey(workspaceId: string, input: z.infer<typeof cr
     const prefix = keyString.slice(0, 12);
 
     const repos = createRepos({ workspaceId });
+    if (!validated.projectId || !(await repos.getProject(validated.projectId))) {
+      return { success: false, error: "Select a project in this workspace" };
+    }
     const apiKey = await repos.createApiKey({
       projectId: validated.projectId,
       name: validated.name,
@@ -46,7 +54,7 @@ export async function createApiKey(workspaceId: string, input: z.infer<typeof cr
     };
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { success: false, error: error.errors };
+      return { success: false, error: error.issues };
     }
     return { success: false, error: "Failed to create API key" };
   }
@@ -54,6 +62,10 @@ export async function createApiKey(workspaceId: string, input: z.infer<typeof cr
 
 export async function listApiKeys(workspaceId: string) {
   try {
+    const workspace = await getWorkspaceContext();
+    if (workspace?.workspaceId !== workspaceId || !["owner", "admin"].includes(workspace.role)) {
+      return { success: false, error: "Workspace administrator access is required" };
+    }
     const repos = createRepos({ workspaceId });
     const apiKeys = await repos.listApiKeys();
 
@@ -71,13 +83,17 @@ export async function listApiKeys(workspaceId: string) {
         createdAt: k.createdAt,
       })),
     };
-  } catch (error) {
+  } catch (_error) {
     return { success: false, error: "Failed to list API keys" };
   }
 }
 
 export async function revokeApiKey(workspaceId: string, apiKeyId: string) {
   try {
+    const workspace = await getWorkspaceContext();
+    if (workspace?.workspaceId !== workspaceId || !["owner", "admin"].includes(workspace.role)) {
+      return { success: false, error: "Workspace administrator access is required" };
+    }
     const repos = createRepos({ workspaceId });
     const apiKey = await repos.revokeApiKey(apiKeyId);
 
@@ -86,7 +102,7 @@ export async function revokeApiKey(workspaceId: string, apiKeyId: string) {
     }
 
     return { success: true, apiKey };
-  } catch (error) {
+  } catch (_error) {
     return { success: false, error: "Failed to revoke API key" };
   }
 }

@@ -97,9 +97,22 @@ export class LeanLoopClient {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          sdk: { name: "leanloop-sdk-ts", version: "0.1.0" },
           projectId: this.config.projectId,
           traceId,
-          spans: spansToSend,
+          spans: spansToSend.map((span) => ({
+            ...span,
+            endTime: span.endTime ?? new Date(),
+            ...(span.kind === "llm" &&
+              (span.inputTokens !== undefined || span.outputTokens !== undefined) && {
+                usage: {
+                  inputTokens: span.inputTokens ?? 0,
+                  outputTokens: span.outputTokens ?? 0,
+                  cacheReadTokens: span.cacheReadTokens ?? 0,
+                  cacheWriteTokens: span.cacheWriteTokens ?? 0,
+                },
+              }),
+          })),
         }),
       });
 

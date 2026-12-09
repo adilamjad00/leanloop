@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import type { ReactNode } from "react";
 
 export function Card({
   children,
@@ -114,7 +114,9 @@ export function Sparkline({
     return [x, y] as const;
   });
 
-  const line = points.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const line = points
+    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`)
+    .join(" ");
   const area = `${line} L${width},${height} L0,${height} Z`;
   const colors: Record<string, string> = {
     brand: "#7668CC",
@@ -132,6 +134,8 @@ export function Sparkline({
       height={height}
       className={cn("overflow-visible", className)}
       preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -145,7 +149,9 @@ export function Sparkline({
   );
 }
 
-export function StatusDot({ tone = "emerald" }: { tone?: "emerald" | "amber" | "danger" | "subtle" }) {
+export function StatusDot({
+  tone = "emerald",
+}: { tone?: "emerald" | "amber" | "danger" | "subtle" }) {
   const colors: Record<string, string> = {
     emerald: "bg-emerald",
     amber: "bg-amber",
@@ -207,7 +213,10 @@ export function EmptyState({
   );
 }
 
-export function Meter({ value, tone = "brand" }: { value: number; tone?: "brand" | "emerald" | "amber" }) {
+export function Meter({
+  value,
+  tone = "brand",
+}: { value: number; tone?: "brand" | "emerald" | "amber" }) {
   const colors: Record<string, string> = {
     brand: "bg-brand",
     emerald: "bg-emerald",

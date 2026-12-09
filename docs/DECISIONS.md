@@ -21,6 +21,8 @@ Founder: review every "Proposed" item. Change status to Accepted or write your a
 | D-013 | 2026-11-07 | TypeScript SDK in MVP, Python SDK Phase 7 (OTLP covers Python earlier) | Proposed |
 | D-014 | 2026-11-07 | Default payload mode `truncated` | Proposed |
 | D-015 | 2026-11-07 | Intelligent request router removed from scope; per-step downgrade via replay instead | Proposed |
+| D-016 | 2026-12-09 | Billing runs on Polar, not Stripe | Accepted |
+| D-017 | 2026-12-09 | Early-adopter plan: $15 per month for the first 30 customers | Accepted |
 
 ## Details
 
@@ -44,6 +46,12 @@ Reason: Pro anchored near Portkey Production ($49) and below Braintrust Pro (abo
 
 ### D-011 Open-source CLI
 Reason: distribution through developers, trust (detectors inspectable), content marketing. Risk: clones. Hosted value: history, replays, team workflow, PRs, Guard.
+
+### D-016 Polar billing
+Reason: Polar handles merchant of record tax, checkout, and the customer portal with one access token and no webhook signature plumbing beyond the standard-webhooks headers. The founder requested a switch away from Stripe. The billing tables now store Polar ids (`polar_customer_id`, `polar_subscription_id`, `polar_product_id`, `polar_order_id`). Plan product ids are set per environment with `POLAR_PRODUCT_*`.
+
+### D-017 Early-adopter pricing
+Reason: the first 30 customers pay $15 per month to reward early trust and to reach the first revenue target fast. After 30 active early subscriptions, checkout returns `409` and buyers choose Starter at $29. Professional stays $99. Enterprise stays sales-led. The limit is enforced in `POST /v1/billing/subscription` against `EARLY_ADOPTER_SEAT_LIMIT`.
 
 ### D-015 Router out of scope
 Reason: Not Diamond ($0.05 per 1M routed tokens) and Martian cover request-level routing and integrate with any gateway. LeanLoop's value is agent-structure waste across steps, plus proof. Partner with routers later.

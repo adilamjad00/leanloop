@@ -1,16 +1,8 @@
 "use client";
 
-import {
-  Bar,
-  BarChart,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { formatNumber, formatUsd } from "@/lib/format";
 import type { ModelRow } from "@/lib/data";
+import { formatNumber, formatUsd } from "@/lib/format";
+import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 const BAR_COLORS = ["#7668CC", "#33CFFF", "#FB9937", "#1FC16B", "#584CB4", "#9489DD"];
 
@@ -30,7 +22,9 @@ function ModelTooltip({
       <div className="mt-1.5 space-y-1 text-[11px]">
         <div className="flex items-center gap-4">
           <span className="text-subtle">Spend</span>
-          <span className="ml-auto tabular-nums text-foreground">{formatUsd(row.cost, { decimals: 2 })}</span>
+          <span className="ml-auto tabular-nums text-foreground">
+            {formatUsd(row.cost, { decimals: 2 })}
+          </span>
         </div>
         <div className="flex items-center gap-4">
           <span className="text-subtle">Calls</span>
@@ -48,7 +42,10 @@ function ModelTooltip({
 export function ModelChart({ models }: { models: ModelRow[] }) {
   const data = models.map((model) => ({
     ...model,
-    short: model.model.replace(/^claude-/, "").replace(/-20\d+$/, "").slice(0, 12),
+    short: model.model
+      .replace(/^claude-/, "")
+      .replace(/-20\d+$/, "")
+      .slice(0, 12),
   }));
 
   return (
@@ -56,7 +53,9 @@ export function ModelChart({ models }: { models: ModelRow[] }) {
       <div className="flex items-start justify-between gap-3 px-5 pt-5">
         <div>
           <h3 className="text-[15px] font-semibold text-foreground">Model performance</h3>
-          <p className="mt-1 text-[12px] text-subtle">Spend and reliability by model · last 30 days</p>
+          <p className="mt-1 text-[12px] text-subtle">
+            Spend and reliability by model · last 30 days
+          </p>
         </div>
         <span className="rounded-md border border-line bg-elevated px-2 py-1 text-[11px] text-muted-foreground">
           All models
@@ -83,7 +82,11 @@ export function ModelChart({ models }: { models: ModelRow[] }) {
             <Tooltip content={<ModelTooltip />} cursor={{ fill: "rgba(255,255,255,0.04)" }} />
             <Bar dataKey="cost" radius={[5, 5, 2, 2]} maxBarSize={38}>
               {data.map((entry, index) => (
-                <Cell key={entry.model} fill={BAR_COLORS[index % BAR_COLORS.length]} fillOpacity={0.85} />
+                <Cell
+                  key={entry.model}
+                  fill={BAR_COLORS[index % BAR_COLORS.length]}
+                  fillOpacity={0.85}
+                />
               ))}
             </Bar>
           </BarChart>

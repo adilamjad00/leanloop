@@ -1,6 +1,6 @@
 import { assembleTrace } from "@leanloop/analysis";
 import { createRepos } from "@leanloop/db";
-import { runAll } from "@leanloop/detectors";
+import { getDetector, runAll } from "@leanloop/detectors";
 import type { Job } from "bullmq";
 
 export interface DetectJob {
@@ -25,8 +25,10 @@ export async function detectProcessor(job: Job<DetectJob>) {
     if (!spans.length) throw new Error("No spans found");
 
     // Reconstruct trace graph
-    // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
     const traceGraph = assembleTrace({
+      projectId,
+      traceId,
+      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
       spans: spans as any,
       taskType: trace.taskType || undefined,
     });
@@ -43,14 +45,15 @@ export async function detectProcessor(job: Job<DetectJob>) {
 
     // Store detector hits
     for (const hit of hits) {
+      const version = getDetector(hit.detectorId)?.version ?? "1.0.0";
       await repos.createDetectorHit({
         projectId,
         traceId,
         detectorId: hit.detectorId,
-        detectorVersion: hit.version,
+        detectorVersion: Number.parseInt(version.split(".")[0] ?? "1", 10),
         fingerprint: hit.fingerprint,
         severity: hit.severity,
-        wastedCostUsd: hit.wastedCostUsd,
+        wastedCostUsd: hit.wastedCostUsd.toFixed(6),
         wastedTokens: hit.wastedTokens,
         evidenceSpanIds: hit.evidenceSpanIds,
         details: hit.details,

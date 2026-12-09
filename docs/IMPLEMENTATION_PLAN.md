@@ -88,9 +88,9 @@ Done when: generator documented in a README in the folder.
 Read: API_DESIGN.md section 8.
 Steps:
 1. `packages/cli` with `commander`, `audit` command: stream-read JSONL (native or OTLP JSON), assemble per trace, run detectors, aggregate, print table (`cli-table3`), `--format json|md`.
-2. Bin name `leanloop`, build with `tsup`, publishable as `leanloop` on npm.
+2. Bin name `leanloop`, bundle with esbuild, publishable as `leanloop` on npm.
 3. Snapshot test on `wasteful-agent.jsonl` (top findings stable) and clean file (no high-severity findings).
-Done when: `pnpm --filter leanloop exec leanloop audit ../../examples/traces/wasteful-agent.jsonl` prints at least 5 findings in under 10 s.
+Done when: `node packages/cli/dist/cli.js audit examples/traces/wasteful-agent.jsonl` prints at least 5 findings in under 10 s.
 
 Milestone M1 reached. Demo the CLI to interviewees.
 
@@ -251,7 +251,7 @@ Milestone M4.
 
 ## Phase 6: Launch (weeks 10 to 14)
 
-- P6-T01 Stripe Billing: plans, meters for spans, customer portal, webhooks, plan limits from DB.
+- P6-T01 Polar Billing: plans, meters for spans, customer portal, webhooks, plan limits from DB.
 - P6-T02 Publish `leanloop` CLI and `@leanloop/sdk` to npm with provenance.
 - P6-T03 Landing page: CPST message, CLI one-liner, sample Waste Report, pricing.
 - P6-T04 "State of Agent Waste" report from public datasets and opted-in partner aggregates.

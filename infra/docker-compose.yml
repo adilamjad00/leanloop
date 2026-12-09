@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -29,8 +27,9 @@ services:
       timeout: 5s
       retries: 5
 
-  # MinIO temporarily disabled due to Docker Hub access issues
-  # Use mock S3 or AWS S3 directly for file uploads
+  # Object storage is optional locally. Leave these commented out unless your
+  # registry can pull the MinIO images; the API runs with S3 features disabled
+  # until a bucket is configured. See docs/PROGRESS.md.
   # minio:
   #   image: minio/minio:latest
   #   environment:
@@ -47,7 +46,7 @@ services:
   #     interval: 10s
   #     timeout: 5s
   #     retries: 5
-
+  #
   # minio-init:
   #   image: minio/mc:latest
   #   depends_on:
@@ -66,7 +65,7 @@ services:
       - "1025:1025"
       - "8025:8025"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8025/api/v1/status"]
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 10s
       timeout: 5s
       retries: 5

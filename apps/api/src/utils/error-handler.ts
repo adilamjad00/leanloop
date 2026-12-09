@@ -1,4 +1,4 @@
-import { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 
 export async function errorHandler(
@@ -9,17 +9,15 @@ export async function errorHandler(
   if (error instanceof ZodError) {
     return reply.code(400).send({
       error: "Validation error",
-      details: error.errors,
+      details: error.issues,
     });
   }
 
-  if ("statusCode" in error) {
-    return reply.code(error.statusCode).send({
-      error: error.message,
-    });
+  if ("statusCode" in error && error.statusCode && error.statusCode < 500) {
+    return reply.code(error.statusCode).send({ error: "Request rejected" });
   }
 
-  request.log.error(error);
+  request.log.error({ errorType: error.name }, "Request failed");
   return reply.code(500).send({
     error: "Internal server error",
   });

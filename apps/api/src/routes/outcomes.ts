@@ -1,4 +1,4 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 const outcomeEventSchema = z.object({
@@ -43,7 +43,7 @@ export async function outcomesRoute(app: FastifyInstance) {
         return reply.code(401).send({ error: "Unauthorized: missing API key" });
       }
 
-      const body = request.body as any;
+      const body = request.body as Record<string, unknown>;
 
       try {
         // Validate
@@ -56,9 +56,6 @@ export async function outcomesRoute(app: FastifyInstance) {
         }
 
         // TODO: Get workspaceId and projectId from API key
-        const workspaceId = "demo-workspace";
-        const projectId = "demo-project";
-
         // TODO: Store outcome event
         // TODO: Fetch trace by traceId or externalTaskId
         // TODO: Update trace.outcome and trace.outcomeSource
@@ -72,7 +69,7 @@ export async function outcomesRoute(app: FastifyInstance) {
         if (error instanceof z.ZodError) {
           return reply.code(400).send({
             error: "Validation failed",
-            details: error.errors,
+            details: error.issues,
           });
         }
         throw error;
@@ -81,14 +78,14 @@ export async function outcomesRoute(app: FastifyInstance) {
   );
 
   // Outcome rules for automatic outcome detection
-  app.get("/v1/outcomes/rules", async (request, reply) => {
+  app.get("/v1/outcomes/rules", async () => {
     // TODO: Get project's outcome rules
     return {
       rules: [],
     };
   });
 
-  app.post("/v1/outcomes/rules", async (request, reply) => {
+  app.post("/v1/outcomes/rules", async (_request, reply) => {
     // TODO: Create outcome rule (webhook, regex, json schema)
     return reply.code(201).send({
       ruleId: "rule-1",

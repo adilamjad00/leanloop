@@ -98,17 +98,16 @@ export const organizations = pgTable(
 );
 
 // LeanLoop workspace extension of organization
-export const workspaces = pgTable(
-  "workspace",
-  {
-    id: uuid("id").primaryKey().references(() => organizations.id, { onDelete: "cascade" }),
-    plan: text("plan").notNull().default("free"), // free, pro, team, scale, enterprise
-    spanQuotaMonthly: integer("span_quota_monthly").notNull().default(100000),
-    stripeCustomerId: text("stripe_customer_id"),
-    createdAt: timestamp("created_at").notNull().defaultNow(),
-    updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  },
-);
+export const workspaces = pgTable("workspace", {
+  id: uuid("id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  plan: text("plan").notNull().default("free"), // free, pro, team, scale, enterprise
+  spanQuotaMonthly: integer("span_quota_monthly").notNull().default(100000),
+  polarCustomerId: text("polar_customer_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
 
 export const members = pgTable(
   "member",

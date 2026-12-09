@@ -8,10 +8,10 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import { projects } from "./projects";
-import { workspaces } from "./auth";
 import { findings } from "./analysis";
+import { workspaces } from "./auth";
 import { users } from "./auth";
+import { projects } from "./projects";
 
 export const replayExperiments = pgTable(
   "replay_experiment",

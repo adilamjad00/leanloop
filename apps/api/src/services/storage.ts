@@ -1,6 +1,6 @@
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { v4 as uuid } from "uuid";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { compress, decompress } from "brotli";
+import { v4 as uuid } from "uuid";
 
 const s3Client = new S3Client({
   region: process.env.AWS_REGION || "us-east-1",
@@ -13,10 +13,7 @@ const s3Client = new S3Client({
 
 const bucketName = process.env.S3_BUCKET || "leanloop-payloads";
 
-export async function uploadPayload(
-  projectId: string,
-  data: string,
-): Promise<string> {
+export async function uploadPayload(projectId: string, data: string): Promise<string> {
   const key = `payloads/${projectId}/${uuid()}.json.br`;
 
   const compressed = Buffer.from(compress(Buffer.from(data)));
@@ -52,9 +49,9 @@ export async function downloadPayload(key: string): Promise<string> {
   return Buffer.from(decompressed).toString("utf-8");
 }
 
-export function getPayloadPreview(payload: string, maxLength: number = 500): string {
+export function getPayloadPreview(payload: string, maxLength = 500): string {
   if (payload.length <= maxLength) {
     return payload;
   }
-  return payload.slice(0, maxLength) + "...";
+  return `${payload.slice(0, maxLength)}...`;
 }

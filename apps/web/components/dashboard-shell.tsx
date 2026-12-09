@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { Brand } from "@/components/brand";
+import { cn } from "@/lib/cn";
+import { planLabel } from "@/lib/format";
 import {
   Activity,
   AlertTriangle,
@@ -22,8 +22,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { Brand } from "@/components/brand";
-import { cn } from "@/lib/cn";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type NavItem = {
   label: string;
@@ -67,7 +68,12 @@ export function DashboardShell({
         label: "Overview",
         items: [
           { label: "Dashboard", href: "/dashboard", icon: Gauge },
-          { label: "Findings", href: "/dashboard/findings", icon: AlertTriangle, badge: findingsCount },
+          {
+            label: "Findings",
+            href: "/dashboard/findings",
+            icon: AlertTriangle,
+            badge: findingsCount,
+          },
           { label: "Waste report", href: "/dashboard/report", icon: FileBarChart },
         ],
       },
@@ -117,15 +123,14 @@ export function DashboardShell({
   }, []);
 
   useEffect(() => {
-    const id = paletteOpen
-      ? window.setTimeout(() => inputRef.current?.focus(), 30)
-      : undefined;
+    const id = paletteOpen ? window.setTimeout(() => inputRef.current?.focus(), 30) : undefined;
     if (!paletteOpen) setQuery("");
     return () => {
       if (id) window.clearTimeout(id);
     };
   }, [paletteOpen]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: close the mobile drawer whenever the route changes
   useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
@@ -219,7 +224,9 @@ export function DashboardShell({
                       <Icon
                         className={cn(
                           "h-4 w-4 shrink-0",
-                          active ? "text-brand-200" : "text-[#6E6E78] group-hover:text-muted-foreground",
+                          active
+                            ? "text-brand-200"
+                            : "text-[#6E6E78] group-hover:text-muted-foreground",
                         )}
                         strokeWidth={1.8}
                       />
@@ -263,7 +270,7 @@ export function DashboardShell({
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[12.5px] font-medium text-foreground">{workspaceName}</p>
-              <p className="text-[10.5px] capitalize text-subtle">{plan} plan</p>
+              <p className="text-[10.5px] text-subtle">{planLabel(plan)} plan</p>
             </div>
             <ChevronDown className="h-3.5 w-3.5 text-subtle" />
           </div>
@@ -324,6 +331,15 @@ export function DashboardShell({
           </div>
         </header>
 
+        <form
+          action="/api/auth/sign-out"
+          method="post"
+          className="mx-auto flex max-w-[1440px] justify-end px-4 pt-3 sm:px-6 lg:px-8"
+        >
+          <button type="submit" className="btn-ghost">
+            Sign out
+          </button>
+        </form>
         <main className="mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
@@ -338,7 +354,10 @@ export function DashboardShell({
             onClick={() => setPaletteOpen(false)}
           />
           <div className="relative w-full max-w-[560px] overflow-hidden rounded-xl border border-line bg-[#141416] shadow-2xl">
-            <form onSubmit={submitSearch} className="flex items-center gap-2 border-b border-line px-4">
+            <form
+              onSubmit={submitSearch}
+              className="flex items-center gap-2 border-b border-line px-4"
+            >
               <Search className="h-4 w-4 text-subtle" />
               <input
                 ref={inputRef}

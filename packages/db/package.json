@@ -36,11 +36,11 @@
     "drizzle-kit": "^0.31.0",
     "tsx": "^4.17.0",
     "typescript": "5.6.3",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@leanloop/core": "workspace:*",
-    "drizzle-orm": "^0.36.4",
+    "drizzle-orm": "^0.45.2",
     "pg": "^8.12.1"
   }
 }

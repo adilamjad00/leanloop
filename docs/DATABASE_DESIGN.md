@@ -14,7 +14,7 @@ Better Auth owns `user`, `session`, `account`, `verification`, `organization`, `
 | id | uuid pk | equals organization.id |
 | plan | text | free, pro, team, scale, enterprise |
 | span_quota_monthly | bigint | from plan |
-| stripe_customer_id | text null | |
+| polar_customer_id | text null | |
 | created_at | timestamptz | |
 
 ### projects
@@ -239,6 +239,72 @@ PK (project_id, day, task_type, model).
 
 ### alerts (P1), alert_rules (P1), audit_log (Phase 9), usage_counters
 `usage_counters`: (workspace_id, month, spans_ingested, replays_run), updated via Redis INCR flushed every minute.
+
+### billing_plan
+Plan catalog keyed by the internal plan id (`early`, `starter`, `professional`, `enterprise`).
+
+| column | type | notes |
+| --- | --- | --- |
+| id | text PK | plan id, not the Polar product id |
+| name, description | text | display copy |
+| price_usd | numeric(10,2) | monthly or annual list price |
+| billing_period | text | `monthly`, `annual` |
+| spans_included | integer | monthly span quota |
+| cost_per_extra_span | numeric(10,6) null | overage price |
+| max_team_members | integer null | seat limit |
+| features | jsonb | limits and flags shown in the UI |
+| polar_product_id | text unique | resolved from `POLAR_PRODUCT_*` |
+| polar_meter_id | text null | reserved for usage-based billing |
+| active | text | `true` by default |
+
+Rows are upserted when a Polar subscription is synchronized, so a fresh
+database needs no manual seed before checkout.
+
+### billing_subscription
+One current subscription per workspace, keyed by the Polar subscription id.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| workspace_id | uuid FK workspace | cascade delete |
+| polar_customer_id | text unique | |
+| polar_subscription_id | text unique | |
+| plan_id | text FK billing_plan.id | |
+| status | text | `active`, `trialing`, `past_due`, `canceled`, `incomplete_expired` |
+| current_period_start, current_period_end | timestamp null | |
+| cancel_at_period_end | text | `"true"` / `"false"` |
+| trial_ends_at | timestamp null | |
+| spans_used_this_month | integer | legacy mirror; authoritative usage is `billing_usage` |
+
+### billing_usage
+Metered spans per workspace per month.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| workspace_id | uuid FK workspace | cascade delete |
+| month | text | `YYYY-MM` |
+| spans_ingested | integer | incremented on accepted ingest |
+| cost_usd | numeric(14,6) | reserved |
+| recorded_at | timestamp | |
+
+There is no unique `(workspace_id, month)` constraint. `incrementBillingUsage`
+updates matching rows and inserts when none exist; reads sum all rows so
+concurrent first writes cannot lose usage.
+
+### billing_invoice
+Polar orders mirrored for the billing page.
+
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| workspace_id | uuid FK workspace | cascade delete |
+| polar_order_id | text unique | upsert target |
+| amount_usd | numeric(14,2) | |
+| status | text | `draft`, `open`, `paid`, `void`, `uncollectible` |
+| paid_at, due_date_at | timestamp null | |
+| pdf_url | text null | hosted invoice or PDF |
+| metadata | jsonb null | event type and itemization |
 
 ## 6. Migration rules
 

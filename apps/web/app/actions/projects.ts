@@ -1,5 +1,6 @@
 "use server";
 
+import { getWorkspaceContext } from "@/lib/data";
 import { createRepos } from "@leanloop/db";
 import { z } from "zod";
 
@@ -19,6 +20,10 @@ export async function createProject(
   input: z.infer<typeof createProjectSchema>,
 ) {
   try {
+    const workspace = await getWorkspaceContext();
+    if (workspace?.workspaceId !== workspaceId || !["owner", "admin"].includes(workspace.role)) {
+      return { success: false, error: "Workspace administrator access is required" };
+    }
     const validated = createProjectSchema.parse(input);
 
     const repos = createRepos({ workspaceId });
@@ -27,7 +32,7 @@ export async function createProject(
     return { success: true, project };
   } catch (error) {
     if (error instanceof z.ZodError) {
-      return { success: false, error: error.errors };
+      return { success: false, error: error.issues };
     }
     return { success: false, error: "Failed to create project" };
   }
@@ -35,10 +40,14 @@ export async function createProject(
 
 export async function listProjects(workspaceId: string) {
   try {
+    const workspace = await getWorkspaceContext();
+    if (workspace?.workspaceId !== workspaceId || !["owner", "admin"].includes(workspace.role)) {
+      return { success: false, error: "Workspace administrator access is required" };
+    }
     const repos = createRepos({ workspaceId });
     const projects = await repos.listProjects();
     return { success: true, projects };
-  } catch (error) {
+  } catch (_error) {
     return { success: false, error: "Failed to list projects" };
   }
 }
@@ -49,15 +58,20 @@ export async function updateProject(
   input: Partial<z.infer<typeof createProjectSchema>>,
 ) {
   try {
+    const workspace = await getWorkspaceContext();
+    if (workspace?.workspaceId !== workspaceId || !["owner", "admin"].includes(workspace.role)) {
+      return { success: false, error: "Workspace administrator access is required" };
+    }
     const repos = createRepos({ workspaceId });
-    const project = await repos.updateProject(projectId, input);
+    const validated = createProjectSchema.partial().parse(input);
+    const project = await repos.updateProject(projectId, validated);
 
     if (!project) {
       return { success: false, error: "Project not found" };
     }
 
     return { success: true, project };
-  } catch (error) {
+  } catch (_error) {
     return { success: false, error: "Failed to update project" };
   }
 }

@@ -1,64 +1,62 @@
-import { FastifyInstance } from "fastify";
+import { createHash } from "node:crypto";
+import { findActiveApiKey, findWorkspaceSession } from "@leanloop/db";
+import type { FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
-import { createHash } from "crypto";
-import { createRepos } from "@leanloop/db";
 
 const pepper = process.env.API_KEY_PEPPER || "dev-pepper";
+const billingWebhookPath = "/v1/billing/webhook";
 
-export interface AuthRequest {
-  apiKeyId?: string;
-  workspaceId?: string;
-  projectId?: string;
-  scopes?: string[];
+declare module "fastify" {
+  interface FastifyRequest {
+    projectKey: Awaited<ReturnType<typeof findActiveApiKey>> | null;
+    workspaceId: string | null;
+    userId: string | null;
+    userEmail: string | null;
+    workspaceRole: string | null;
+    rawBody: string | null;
+  }
 }
 
-export const authPlugin = fp<{}>(async (app: FastifyInstance) => {
-  app.decorate("authenticateApiKey", authenticateApiKey);
+export function bearerToken(request: FastifyRequest) {
+  const value = request.headers.authorization;
+  return value?.startsWith("Bearer ") ? value.slice(7) : null;
+}
+
+export const authPlugin = fp(async (app) => {
+  app.decorateRequest("projectKey", null);
+  app.decorateRequest("workspaceId", null);
+  app.decorateRequest("userId", null);
+  app.decorateRequest("userEmail", null);
+  app.decorateRequest("workspaceRole", null);
+  app.decorateRequest("rawBody", null);
 
   app.addHook("preHandler", async (request, reply) => {
-    const publicRoutes = ["/v1/health"];
-    if (publicRoutes.includes(request.url)) {
+    const path = request.routeOptions.url;
+    if (path === "/v1/health") return;
+    // Polar cannot present a workspace session; the handler verifies the
+    // signature against the raw body instead.
+    if (path === billingWebhookPath) return;
+
+    const token = bearerToken(request);
+    if (!token) return reply.code(401).send({ error: "Bearer authorization required" });
+
+    if (path?.startsWith("/v1/replay/") || path?.startsWith("/v1/billing/")) {
+      const hash = createHash("sha256").update(token).digest("hex");
+      const session = await findWorkspaceSession(hash);
+      if (!session) return reply.code(401).send({ error: "Workspace session required" });
+      request.workspaceId = session.workspaceId;
+      request.userId = session.userId;
+      request.userEmail = session.email;
+      request.workspaceRole = session.role;
       return;
     }
 
-    const authHeader = request.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return reply.code(401).send({ error: "Unauthorized: missing API key" });
-    }
-
-    const apiKey = authHeader.slice(7);
-    const keyHash = createHash("sha256")
-      .update(apiKey + pepper)
-      .digest("hex");
-
-    try {
-      // TODO: Get workspace from metadata or context
-      // For now, we'll need to implement workspace resolution
-      // This will be done when we integrate with actual ingest flow
-
-      request.apiKey = { hash: keyHash, raw: apiKey };
-    } catch (error) {
-      return reply.code(401).send({ error: "Unauthorized: invalid API key" });
-    }
+    const key = await findActiveApiKey(
+      createHash("sha256")
+        .update(token + pepper)
+        .digest("hex"),
+    );
+    if (!key?.projectId) return reply.code(401).send({ error: "Valid project API key required" });
+    request.projectKey = key;
   });
 });
-
-async function authenticateApiKey(
-  this: FastifyInstance,
-  apiKeyHash: string,
-): Promise<AuthRequest | null> {
-  // TODO: Implement Redis caching
-  // TODO: Validate against database
-  return null;
-}
-
-declare global {
-  namespace FastifyInstance {
-    interface FastifyRequest {
-      apiKey?: {
-        hash: string;
-        raw: string;
-      };
-    }
-  }
-}

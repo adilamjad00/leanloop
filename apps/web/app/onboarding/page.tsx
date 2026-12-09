@@ -1,31 +1,25 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Code2,
-  FileUp,
-  Send,
-  Terminal,
-} from "lucide-react";
 import { Brand } from "@/components/brand";
-import { Badge, Card } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
+import { Badge, Card } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { ArrowLeft, ArrowRight, Check, Code2, FileUp, Send, Terminal } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
 
 type Step = "method" | "instructions" | "done";
 type MethodId = "sdk" | "otlp" | "upload";
 
-const METHODS: {
+type Method = {
   id: MethodId;
   name: string;
   description: string;
   icon: typeof Code2;
   effort: string;
-}[] = [
+};
+
+const METHODS: [Method, Method, Method] = [
   {
     id: "sdk",
     name: "TypeScript SDK",
@@ -94,7 +88,7 @@ export default function OnboardingPage() {
   const [method, setMethod] = useState<MethodId>("sdk");
 
   const index = step === "method" ? 0 : step === "instructions" ? 1 : 2;
-  const selected = METHODS.find((item) => item.id === method) ?? METHODS[0]!;
+  const selected = METHODS.find((item) => item.id === method) ?? METHODS[0];
 
   return (
     <div className="min-h-screen bg-background">
@@ -113,8 +107,8 @@ export default function OnboardingPage() {
             Send your first trace.
           </h1>
           <p className="mx-auto mt-2 max-w-lg text-[13px] leading-relaxed text-muted-foreground">
-            Pick the integration that matches your stack. You will see the run, its spans and a
-            CPST number before the end of this page.
+            Pick the integration that matches your stack. You will see the run, its spans and a CPST
+            number before the end of this page.
           </p>
         </div>
 
@@ -143,9 +137,7 @@ export default function OnboardingPage() {
                   {label}
                 </span>
               </div>
-              {stepIndex < STEPS.length - 1 && (
-                <span className="mx-3 h-px flex-1 bg-line" />
-              )}
+              {stepIndex < STEPS.length - 1 && <span className="mx-3 h-px flex-1 bg-line" />}
             </div>
           ))}
         </div>
@@ -177,7 +169,9 @@ export default function OnboardingPage() {
                       <span className="text-[10px] text-subtle">{item.effort}</span>
                     </div>
                     <p className="mt-3 text-[12.5px] font-medium text-foreground">{item.name}</p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-subtle">{item.description}</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-subtle">
+                      {item.description}
+                    </p>
                   </button>
                 );
               })}

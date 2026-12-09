@@ -1,4 +1,6 @@
 // CLI package index
-export const VERSION = "0.0.1";
+import manifest from "../package.json";
+
+export const VERSION = manifest.version;
 
 export { auditCommand } from "./commands/audit.js";

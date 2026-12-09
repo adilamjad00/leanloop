@@ -20,7 +20,7 @@ export function detect(trace: TraceGraph, config: D2Config = defaultConfig): Det
   const toolGroups = new Map<string, SpanNode[]>();
 
   for (const span of trace.spans) {
-    if (span.kind !== "tool") continue;
+    if (span.kind !== "tool" || !span.toolArgsHash) continue;
     if (config.mutatingTools.includes(span.name)) continue;
 
     const key = `${span.name}|${span.toolArgsHash || ""}`;
@@ -35,7 +35,9 @@ export function detect(trace: TraceGraph, config: D2Config = defaultConfig): Det
     if (group.length <= 1) continue;
 
     // Check if results are identical
-    const baseHash = group[0].outputHash;
+    const base = group[0];
+    if (!base) continue;
+    const baseHash = base.outputHash;
     const allIdentical = group.every((s) => s.outputHash === baseHash);
 
     if (allIdentical && baseHash) {
@@ -59,7 +61,7 @@ export function detect(trace: TraceGraph, config: D2Config = defaultConfig): Det
       }
 
       if (wastedCost >= config.minWasteCostUsd) {
-        const [toolName] = key.split("|");
+        const toolName = key.split("|")[0] || "";
         hits.push({
           detectorId: id,
           fingerprint: `${id}|${toolName}`,

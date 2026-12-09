@@ -1,8 +1,8 @@
-import Link from "next/link";
-import { ArrowUpRight, FlaskConical, GitCompare, Play, Trophy } from "lucide-react";
 import { Badge, Card, EmptyState } from "@/components/ui";
-import { getReplayExperiments, getWorkspaceContext } from "@/lib/data";
+import { getProjects, getReplayExperiments, getWorkspaceContext } from "@/lib/data";
 import { formatNumber, formatRelative, formatUsd } from "@/lib/format";
+import { ArrowUpRight, FlaskConical, GitCompare, Play, Trophy } from "lucide-react";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +13,20 @@ function statusTone(status: string): "emerald" | "amber" | "danger" | "neutral" 
   return "neutral";
 }
 
-export default async function ReplayLabPage() {
+export default async function ReplayLabPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; projectId?: string; traceId?: string; spanId?: string }>;
+}) {
+  const { error, projectId, traceId, spanId } = await searchParams;
   const workspace = await getWorkspaceContext();
-  const experiments = workspace ? await getReplayExperiments(workspace.workspaceId) : [];
+  const [experiments, projects] = workspace
+    ? await Promise.all([
+        getReplayExperiments(workspace.workspaceId),
+        getProjects(workspace.workspaceId),
+      ])
+    : [[], []];
+  const canStart = workspace && ["admin", "owner"].includes(workspace.role) && projects.length > 0;
 
   const completed = experiments.filter((experiment) => experiment.status === "completed");
   const passed = completed.filter((experiment) => experiment.verdict === "pass");
@@ -69,6 +80,132 @@ export default async function ReplayLabPage() {
         </Card>
       </div>
 
+      {canStart && (
+        <Card className="p-5">
+          <h2 className="text-sm font-semibold">Test a replay recipe</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Use a prompt you can send to the configured provider. Swap the model or cap the output,
+            then compare exact text or JSON values.
+          </p>
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-amber">
+              {error === "disabled"
+                ? "Replay is disabled for this workspace."
+                : error === "span"
+                  ? "Choose a GPT-4o span from the selected project."
+                  : error === "input"
+                    ? "Check the project, trace ID, span ID, prompt, and budget."
+                    : "Could not start the replay. Check the API and queue configuration."}
+            </p>
+          )}
+          <form
+            action="/dashboard/replay/start"
+            method="post"
+            className="mt-4 grid gap-3 text-sm sm:grid-cols-2"
+          >
+            <label>
+              Project
+              <select
+                name="projectId"
+                required
+                defaultValue={projectId}
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              >
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Recipe
+              <select
+                name="recipe"
+                defaultValue="swap_model"
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              >
+                <option value="swap_model">Swap GPT-4o for GPT-4o mini</option>
+                <option value="cap_output_tokens">Cap GPT-4o output</option>
+              </select>
+            </label>
+            <label>
+              Comparison
+              <select
+                name="comparison"
+                defaultValue="text"
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              >
+                <option value="text">Exact text</option>
+                <option value="json">Equivalent JSON</option>
+              </select>
+            </label>
+            <label>
+              Candidate token cap
+              <input
+                name="maxOutputTokens"
+                type="number"
+                min={16}
+                max={255}
+                defaultValue={64}
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              />
+              <span className="mt-1 block text-xs text-subtle">
+                Applies to the cap-output recipe.
+              </span>
+            </label>
+            <label>
+              Budget in USD
+              <input
+                name="budgetUsd"
+                type="number"
+                step="0.000001"
+                min="0.000001"
+                max="1"
+                defaultValue="0.05"
+                required
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              />
+            </label>
+            <label>
+              Trace ID
+              <input
+                name="traceId"
+                defaultValue={traceId}
+                required
+                maxLength={256}
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              />
+            </label>
+            <label>
+              Span ID
+              <input
+                name="spanId"
+                defaultValue={spanId}
+                required
+                maxLength={256}
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              />
+            </label>
+            <label className="sm:col-span-2">
+              Prompt
+              <textarea
+                name="prompt"
+                maxLength={2000}
+                required
+                rows={3}
+                className="mt-1 block w-full rounded-md border border-line bg-background px-3 py-2"
+              />
+            </label>
+            <div>
+              <button type="submit" className="btn-primary">
+                Run comparison
+              </button>
+            </div>
+          </form>
+        </Card>
+      )}
+
       {experiments.length === 0 ? (
         <Card className="p-8">
           <EmptyState
@@ -113,7 +250,15 @@ export default async function ReplayLabPage() {
                       </p>
                       <Badge tone={statusTone(experiment.status)}>{experiment.status}</Badge>
                       {experiment.verdict && (
-                        <Badge tone={experiment.verdict === "pass" ? "emerald" : experiment.verdict === "fail" ? "danger" : "neutral"}>
+                        <Badge
+                          tone={
+                            experiment.verdict === "pass"
+                              ? "emerald"
+                              : experiment.verdict === "fail"
+                                ? "danger"
+                                : "neutral"
+                          }
+                        >
                           {experiment.verdict}
                         </Badge>
                       )}
@@ -140,8 +285,7 @@ export default async function ReplayLabPage() {
       )}
 
       <div className="flex items-center gap-2 px-1 text-[11px] text-subtle">
-        <Trophy className="h-3 w-3" />
-        Verdicts use a non-inferiority judge with a configurable margin. Replays never call your production tools.
+        <Trophy className="h-3 w-3" />A pass requires equivalent output and a lower estimated cost.
       </div>
     </div>
   );

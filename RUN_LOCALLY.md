@@ -23,10 +23,11 @@ pnpm install
 
 ### 3. Configure Environment
 ```bash
-cp .env.example .env.local
+cp .env.example .env
 ```
 
-Edit `.env.local` if needed (defaults work for local):
+`apps/api` and `apps/worker` load the repo-root `.env` automatically (`--env-file-if-exists=../../.env`). `apps/web` reads `apps/web/.env.local`, which already holds the local defaults. Fill the encryption/auth values in the root `.env` (leave them empty and the API falls back to dev values, but encrypted provider credentials and replays will not work):
+
 ```env
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/leanloop
 REDIS_URL=redis://localhost:6379
@@ -34,6 +35,9 @@ S3_ENDPOINT=http://localhost:9000
 S3_ACCESS_KEY=minioadmin
 S3_SECRET_KEY=minioadmin
 S3_BUCKET=leanloop
+KEK_BASE64=<base64 of 32 random bytes, e.g. `openssl rand -base64 32`>
+API_KEY_PEPPER=<long random string>
+BETTER_AUTH_SECRET=<long random string>
 ```
 
 ### 4. Start Docker Infrastructure
@@ -54,15 +58,26 @@ pnpm db:seed       # Optional: add demo data
 
 ## Running the Application
 
+### Port note
+
+Some shells export `PORT=0`. Next.js and the API then bind to a random port. Always set both ports:
+
+```bash
+PORT=3000 pnpm --filter leanloop-web dev
+PORT=3001 HOST=127.0.0.1 pnpm --filter leanloop-api dev
+```
+
 ### Option A: Start Everything (Easiest)
 ```bash
-pnpm dev
+PORT=3000 pnpm dev
 ```
 
 This starts:
 - **Web App** on http://localhost:3000
 - **API** on http://localhost:3001
 - **Worker** processes (background)
+
+`PORT` from the parent shell applies to the API too, so pass `PORT=3000` only when starting apps separately.
 
 **Note**: Takes 30-60 seconds for first build. Watch for "ready" messages in the console.
 
@@ -89,33 +104,27 @@ pnpm dev
 # Runs on http://localhost:3001
 ```
 
-## First Time: Create Account & Project
+## Sign in to a local workspace
 
-1. Open http://localhost:3000
-2. Click "Sign In"
-3. Enter any email (local development)
-4. Check Mailpit (http://localhost:8025) for magic link
-5. Click link to verify account
-6. Create workspace: "My Workspace"
-7. Create project: "Demo Project"
+The dashboard requires a one-time code for an existing workspace member. From the project root, issue a code for that member and workspace, using the local database.
+
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/leanloop"
+pnpm --filter @leanloop/db exec tsx src/issue-sign-in-code.ts member@example.com workspace-slug
+```
+
+Open http://127.0.0.1:3000/auth and enter the code. It expires after 15 minutes or on first use. The workspace administrator provisions members before issuing codes.
 
 ## Test the System
 
 ### Via CLI
 ```bash
 # Audit sample traces
-pnpm --filter leanloop exec leanloop audit examples/traces/wasteful-agent.jsonl
+pnpm --filter leanloop build
+node packages/cli/dist/cli.js audit examples/traces/wasteful-agent.jsonl
 ```
 
-Expected output:
-```
-┌─────────────────────────────────┐
-│ Findings                        │
-├─────────────────────────────────┤
-│ D1_LOOP: Repeated steps    245  │
-│ D3_UNCACHED: Prompts       189  │
-└─────────────────────────────────┘
-```
+The bundled wasteful sample should report at least five findings, including a repeated-step finding.
 
 ### Via Dashboard
 1. Go to dashboard
@@ -123,13 +132,33 @@ Expected output:
 3. Use key to send traces (see docs/API_DESIGN.md)
 4. Dashboard → Findings to see results
 
+## Replay a model step locally
+
+Open a GPT-4o span on the Traces page and select **Test replay recipe**. Choose a model swap or a candidate output-token cap, enter the original prompt if it is approved for the provider, and set a budget. Compare exact text or JSON values. Passing comparisons offer a Markdown patch with the request-setting change and a link to the source trace.
+
+Set `REPLAY_WORKSPACE_ID` to the permitted workspace ID in both the API and worker environments. Set `REPLAY_OPENAI_API_KEY` securely in the worker’s environment for live provider calls. When the dashboard and API run on different hosts, set the web server’s `REPLAY_API_URL` to the API origin. The dashboard signs replay requests with the current workspace session.
+
+For local integration testing, the worker accepts `REPLAY_TEST_ORIGIN` on HTTP loopback (127.0.0.1). It does not send provider credentials to the test endpoint. Test results are labeled in the replay evidence. The worker checks an estimated maximum cost before either request, and a pass requires equivalent completed responses and a lower estimated candidate cost.
+
+## Local Phase 5 retention
+
+Set `RETENTION_ENABLED=true` in the worker environment to schedule a daily 90-day sweep at midnight UTC. It uses the trace's last recorded span. Run manual jobs from a trusted operator session with `REDIS_URL` pointing to the intended environment.
+
+```powershell
+pnpm --filter leanloop-worker exec tsx src/retention-command.ts old_traces WORKSPACE_UUID PROJECT_UUID 90
+pnpm --filter leanloop-worker exec tsx src/retention-command.ts project_deletion WORKSPACE_UUID PROJECT_UUID
+pnpm --filter leanloop-worker exec tsx src/retention-command.ts workspace_deletion WORKSPACE_UUID
+```
+
+Project and workspace jobs remove the scoped rows and configured object versions. Set the worker’s object bucket and credentials to the same storage used by the API. The operator should stop writes to a project before purging it and let previously-issued upload URLs expire. Without a configured bucket, database-only purge is supported for local projects without stored trace payloads.
+
 ## Useful URLs When Running
 
 | Service | URL |
 |---------|-----|
 | **Dashboard** | http://localhost:3000 |
 | **API** | http://localhost:3001/health |
-| **MinIO Console** | http://localhost:9001 (minioadmin/minioadmin) |
+| **MinIO Console** | http://localhost:9001 (minioadmin/minioadmin, only when the MinIO services are enabled) |
 | **Email (Mailpit)** | http://localhost:8025 |
 | **API Docs** | See `/docs` endpoint |
 | **Drizzle Studio** | Run `pnpm db:studio` |
@@ -204,7 +233,7 @@ pnpm db:seed          # Seed demo data
 pnpm db:studio        # Open Drizzle GUI
 
 # CLI
-pnpm --filter leanloop exec leanloop audit traces.jsonl
+node packages/cli/dist/cli.js audit traces.jsonl
 
 # Filter specific packages
 pnpm --filter @leanloop/detectors test

@@ -1,12 +1,17 @@
-import { z } from "zod";
-import { createHash } from "crypto";
-import { createRepos } from "@leanloop/db";
-import { ingestBatchSchema } from "@leanloop/core/schemas/ingest";
+import { createHash } from "node:crypto";
 import { computeCost } from "@leanloop/core/pricing/cost";
-import { redactObject } from "@leanloop/core/redaction";
-import { uploadPayload, getPayloadPreview } from "./storage";
+import { type RedactionRule, redactObject } from "@leanloop/core/redaction";
+import type { IngestBatch } from "@leanloop/core/schemas/ingest";
+import { createRepos } from "@leanloop/db";
+import { Queue } from "bullmq";
+import pino from "pino";
+import { getPayloadPreview, uploadPayload } from "./storage";
+import { recordSpanUsage } from "./usage";
+
+const logger = pino();
 
 export interface IngestJob {
+  workspaceId: string;
   projectId: string;
   traceId: string;
   spans: Array<{
@@ -26,74 +31,101 @@ export interface IngestJob {
     costUsd?: number;
     payloadRef?: string;
     payloadPreview?: string;
+    outputHash?: string;
+    toolArgsHash?: string;
+    resultTokens?: number;
+    messageHashes?: string[];
+    toolDefsHash?: string;
+    toolDefs?: { name: string; tokens?: number }[];
+    cacheReadTokens?: number;
+    cacheWriteTokens?: number;
+    reasoningTokens?: number;
+    provider?: string;
+    attributes: Record<string, unknown>;
   }>;
 }
 
 export async function processIngestBatch(
   workspaceId: string,
   projectId: string,
-  batch: z.infer<typeof ingestBatchSchema>,
+  batch: IngestBatch,
+  authorizedProject?: { payloadMode: string; redactionRules: unknown },
 ): Promise<IngestJob> {
-  const repos = createRepos({ workspaceId });
-
-  // Validate batch
-  const validatedBatch = ingestBatchSchema.parse(batch);
-
-  // Get project to check payload mode and redaction rules
-  const project = await repos.getProject(projectId);
+  const project = authorizedProject ?? (await createRepos({ workspaceId }).getProject(projectId));
   if (!project) {
     throw new Error("Project not found");
   }
 
+  const rules = Array.isArray(project.redactionRules)
+    ? (project.redactionRules as RedactionRule[])
+    : [];
   // Process each span
   const processedSpans = await Promise.all(
-    validatedBatch.spans.map(async (span) => {
+    batch.spans.map(async (span) => {
       // Apply redaction
-      const redactionRules = (project.redactionRules as any[]) || [];
-      const redactedSpan = redactObject(span, redactionRules);
+      const redacted = redactObject(span, rules) as typeof span;
 
       // Compute cost if model specified
-      let cost = 0;
-      if (span.model) {
-        const costResult = computeCost(span as any, new Date());
-        cost = costResult.costUsd;
+      const usage = span.kind === "llm" ? span.usage : undefined;
+      let cost = span.costUsd ?? 0;
+      if (span.kind === "llm" && span.model) {
+        const costResult = computeCost({
+          ...span,
+          ...usage,
+          startTime: Date.parse(span.startTime),
+          endTime: Date.parse(span.endTime),
+          parentSpanId: span.parentSpanId ?? null,
+          costUsd: span.costUsd ?? null,
+          toolDefs: span.toolDefs?.map((tool) => ({
+            name: tool.name,
+            tokens: tool.tokens ?? 0,
+          })),
+        });
+        cost = costResult.costUsd ?? cost;
       }
 
       // Build output span object
-      const outputSpan: any = {
+      const outputSpan: IngestJob["spans"][number] = {
         projectId,
         workspaceId,
         traceId: span.traceId,
         spanId: span.spanId,
-        parentSpanId: span.parentSpanId,
+        parentSpanId: span.parentSpanId ?? null,
         kind: span.kind,
         name: span.name,
         startTime: span.startTime,
         endTime: span.endTime,
         status: span.status,
-        model: span.model,
-        inputTokens: span.inputTokens,
-        outputTokens: span.outputTokens,
+        model: span.kind === "llm" ? span.model : undefined,
+        inputTokens: usage?.inputTokens,
+        outputTokens: usage?.outputTokens,
         costUsd: cost,
+        attributes: redacted.attributes,
+        outputHash: span.outputHash,
+        toolArgsHash: span.kind === "tool" ? span.toolArgsHash : undefined,
+        resultTokens: "resultTokens" in span ? span.resultTokens : undefined,
+        ...(span.kind === "llm" && {
+          messageHashes: span.messageHashes ?? span.request?.messageHashes,
+          toolDefsHash: span.toolDefsHash,
+          toolDefs: span.toolDefs,
+          provider: span.provider,
+          cacheReadTokens: usage?.cacheReadTokens,
+          cacheWriteTokens: usage?.cacheWriteTokens,
+          reasoningTokens: usage?.reasoningTokens,
+        }),
       };
 
-      // Handle large payloads
-      if (span.output && JSON.stringify(span.output).length > 4000) {
-        const payloadStr = JSON.stringify(redactedSpan.output);
-        const payloadRef = await uploadPayload(projectId, payloadStr);
-        outputSpan.payloadRef = payloadRef;
-        outputSpan.payloadPreview = getPayloadPreview(payloadStr);
-      } else if (project.payloadMode === "hash_only") {
-        // Hash only mode: don't store payload
-        outputSpan.outputHash = createHash("sha256")
-          .update(JSON.stringify(redactedSpan.output || ""))
-          .digest("hex");
-      } else if (project.payloadMode === "truncated") {
-        // Truncated mode: store preview
-        outputSpan.payloadPreview = getPayloadPreview(JSON.stringify(redactedSpan.output || ""));
-      } else {
-        // Full mode: store all
-        outputSpan.payload = redactedSpan.output;
+      const response = "response" in redacted ? redacted.response : undefined;
+      if (response) {
+        const payload = JSON.stringify(response);
+        if (project.payloadMode === "hash_only") {
+          outputSpan.outputHash = createHash("sha256").update(payload).digest("hex");
+        } else {
+          outputSpan.payloadPreview = getPayloadPreview(payload);
+          if (payload.length > 4000) {
+            outputSpan.payloadRef = await uploadPayload(projectId, payload);
+          }
+        }
       }
 
       return outputSpan;
@@ -101,32 +133,45 @@ export async function processIngestBatch(
   );
 
   return {
+    workspaceId,
     projectId,
-    traceId: validatedBatch.traceId,
+    traceId: batch.spans[0]?.traceId ?? "",
     spans: processedSpans,
   };
 }
 
-export async function enqueueIngestJob(
-  projectId: string,
-  job: IngestJob,
-): Promise<string> {
-  // TODO: Enqueue to BullMQ ingest-batch queue
-  // For now, return a job ID
-  return `ingest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+let ingestQueue: Queue<IngestJob> | undefined;
+
+export async function enqueueIngestJob(job: IngestJob): Promise<string> {
+  const redis = new URL(process.env.REDIS_URL || "redis://localhost:6379");
+  ingestQueue ??= new Queue<IngestJob>("ingest-batch", {
+    connection: {
+      host: redis.hostname,
+      port: Number(redis.port || 6379),
+      username: redis.username ? decodeURIComponent(redis.username) : undefined,
+      password: redis.password ? decodeURIComponent(redis.password) : undefined,
+      db: Number(redis.pathname.slice(1) || 0),
+      tls: redis.protocol === "rediss:" ? {} : undefined,
+    },
+  });
+  const queued = await ingestQueue.add("ingest-batch", job, {
+    attempts: 3,
+    removeOnComplete: 1000,
+    removeOnFail: 1000,
+  });
+  if (!queued.id) throw new Error("Ingest queue did not return a job ID");
+  return queued.id;
 }
 
-export async function incrementUsageCounter(
-  workspaceId: string,
-  spanCount: number,
-): Promise<void> {
-  const repos = createRepos({ workspaceId });
-  const now = new Date();
-  const month = now.toISOString().slice(0, 7); // YYYY-MM
-
-  // TODO: Implement Redis INCR first, then flush periodically
-  // For now, update directly (inefficient but works)
-  console.log(
-    `[Usage] Workspace ${workspaceId}: +${spanCount} spans in ${month}`,
-  );
+export async function incrementUsageCounter(workspaceId: string, spanCount: number): Promise<void> {
+  try {
+    await recordSpanUsage(workspaceId, spanCount);
+  } catch (error) {
+    // Usage accounting must never fail an accepted ingest; it is reconciled
+    // from stored spans if a write is lost.
+    logger.warn(
+      { workspaceId, errorType: error instanceof Error ? error.name : "unknown" },
+      "Failed to record span usage",
+    );
+  }
 }

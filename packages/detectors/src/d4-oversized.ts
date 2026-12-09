@@ -1,5 +1,5 @@
 import { getAllModels } from "@leanloop/core";
-import type { DetectorHit, SpanNode, TraceGraph } from "@leanloop/core";
+import type { DetectorHit, TraceGraph } from "@leanloop/core";
 
 export const id = "D4_OVERSIZED_MODEL";
 export const version = "1.0.0";
@@ -51,9 +51,10 @@ export function detect(trace: TraceGraph, config: D4Config = defaultConfig): Det
 
     // This is a simple step using a premium model
     // Find a cheaper alternative from the same provider
-    const downgradeModel = modelInfo.downgradeTo
-      ? models.find((m) => m.id === modelInfo.downgradeTo)
-      : null;
+    const downgradeTo: string | undefined = (modelInfo as Record<string, unknown>).downgradeTo as
+      | string
+      | undefined;
+    const downgradeModel = downgradeTo ? models.find((m) => m.id === downgradeTo) : null;
 
     if (downgradeModel && span.costUsd !== null) {
       // Estimate cost with cheaper model

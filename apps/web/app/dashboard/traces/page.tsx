@@ -1,14 +1,8 @@
-import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, Search, Timer, TriangleAlert, Workflow } from "lucide-react";
 import { Badge, Card, EmptyState } from "@/components/ui";
 import { getTaskTypes, getTraces, getWorkspaceContext } from "@/lib/data";
-import {
-  formatDuration,
-  formatNumber,
-  formatRelative,
-  formatUsd,
-  titleCase,
-} from "@/lib/format";
+import { formatDuration, formatNumber, formatRelative, formatUsd, titleCase } from "@/lib/format";
+import { ArrowUpRight, CheckCircle2, Search, Timer, TriangleAlert, Workflow } from "lucide-react";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +46,9 @@ export default async function TracesPage({
 
   const totalCost = traces.reduce((acc, trace) => acc + trace.totalCostUsd, 0);
   const failures = traces.filter((trace) => trace.outcome === "failure").length;
-  const durations = traces.filter((trace) => trace.durationMs).map((trace) => trace.durationMs!);
+  const durations = traces
+    .map((trace) => trace.durationMs)
+    .filter((value): value is number => typeof value === "number");
   const avgDuration = durations.length
     ? durations.reduce((acc, value) => acc + value, 0) / durations.length
     : 0;
@@ -100,7 +96,11 @@ export default async function TracesPage({
                 : "border-emerald/30 bg-emerald-soft text-emerald"
             }`}
           >
-            {failures > 0 ? <TriangleAlert className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+            {failures > 0 ? (
+              <TriangleAlert className="h-4 w-4" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4" />
+            )}
           </span>
           <div>
             <p className="text-[10.5px] uppercase tracking-[0.1em] text-subtle">Failures / spend</p>
@@ -178,8 +178,13 @@ export default async function TracesPage({
               {traces.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-14 text-center">
-                    <p className="text-[13px] text-muted-foreground">No traces match these filters.</p>
-                    <Link href="/docs/quickstart" className="mt-2 inline-block text-[12px] text-brand-200">
+                    <p className="text-[13px] text-muted-foreground">
+                      No traces match these filters.
+                    </p>
+                    <Link
+                      href="/docs/quickstart"
+                      className="mt-2 inline-block text-[12px] text-brand-200"
+                    >
                       Send a test trace →
                     </Link>
                   </td>

@@ -48,7 +48,7 @@ export function aggregateHits(
   const groups = new Map<string, DetectorHitWithTimestamp[]>();
 
   for (const hit of hits) {
-    const key = `${hit.projectId}|${hit.detectorId}|${hit.fingerprint}`;
+    const key = JSON.stringify([hit.projectId, hit.detectorId, hit.fingerprint]);
     if (!groups.has(key)) {
       groups.set(key, []);
     }
@@ -58,11 +58,10 @@ export function aggregateHits(
   // Convert groups to findings
   const findings: Finding[] = [];
 
-  for (const [key, groupHits] of groups) {
-    const parts = key.split("|");
-    const projectId = parts[0] ?? "";
-    const detectorId = parts[1] ?? "";
-    const fingerprint = parts[2] ?? "";
+  for (const groupHits of groups.values()) {
+    const firstHit = groupHits[0];
+    if (!firstHit) continue;
+    const { projectId, detectorId, fingerprint } = firstHit;
     const occurrences = groupHits.length;
 
     // Sort by timestamp

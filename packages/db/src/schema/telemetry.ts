@@ -11,8 +11,8 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
-import { projects } from "./projects";
 import { workspaces } from "./auth";
+import { projects } from "./projects";
 
 export const traces = pgTable(
   "trace",

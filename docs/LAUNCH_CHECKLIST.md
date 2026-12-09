@@ -12,7 +12,7 @@
 - [ ] Load testing complete (k6 baseline)
 - [ ] Security audit done (SSRF, CSP, isolation)
 - [ ] Design partner feedback incorporated
-- [ ] Stripe billing tested with real cards
+- [ ] Polar billing tested in sandbox and with one real card
 - [ ] npm packages ready for publish
 
 ### Content Preparation

@@ -1,18 +1,3 @@
-import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Bot,
-  CircleDollarSign,
-  Clock3,
-  Gauge,
-  Radio,
-  ShieldCheck,
-  Sparkles,
-  Timer,
-  TriangleAlert,
-  Zap,
-} from "lucide-react";
 import { ModelChart } from "@/components/charts/model-chart";
 import { TrafficChart } from "@/components/charts/traffic-chart";
 import { ShareButton } from "@/components/share-button";
@@ -27,6 +12,21 @@ import {
   formatUsd,
   titleCase,
 } from "@/lib/format";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bot,
+  CircleDollarSign,
+  Clock3,
+  Gauge,
+  Radio,
+  ShieldCheck,
+  Sparkles,
+  Timer,
+  TriangleAlert,
+  Zap,
+} from "lucide-react";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -96,8 +96,14 @@ export default async function DashboardPage() {
     point.traces === 0 ? 0 : (point.success / point.traces) * 100,
   );
   const failureSpark = series.map((point) => point.failure);
-  const workflowBars = series.slice(-18).map((point) => point.traces);
-  const maxBar = Math.max(1, ...workflowBars);
+  const workflowBars = series
+    .slice(-18)
+    .map((point) => ({ date: point.date, value: point.traces }));
+  const maxBar = Math.max(1, ...workflowBars.map((bar) => bar.value));
+  const avoidableBars =
+    avoidableTop.length > 0
+      ? avoidableTop.map((finding) => ({ id: finding.id, value: finding.estMonthlySavingsUsd }))
+      : [4, 7, 5].map((value, index) => ({ id: `fallback-${index}`, value }));
 
   const hasData = counts.traces30d > 0;
   const healthy = activity.healthyProjects;
@@ -183,15 +189,12 @@ export default async function DashboardPage() {
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 <div className="flex h-12 items-end gap-1">
-                  {(avoidableTop.length > 0
-                    ? avoidableTop.map((finding) => finding.estMonthlySavingsUsd)
-                    : [4, 7, 5]
-                  ).map((value, index) => (
+                  {avoidableBars.map((bar, index) => (
                     <span
-                      key={index}
+                      key={bar.id}
                       className="w-2.5 rounded-sm bg-gradient-to-t from-brand-600 to-brand-300"
                       style={{
-                        height: `${Math.max(18, (value / (avoidableTop[0]?.estMonthlySavingsUsd || 1)) * 100)}%`,
+                        height: `${Math.max(18, (bar.value / (avoidableTop[0]?.estMonthlySavingsUsd || 1)) * 100)}%`,
                         opacity: 0.55 + index * 0.15,
                       }}
                     />
@@ -205,7 +208,9 @@ export default async function DashboardPage() {
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-[13px] font-semibold text-foreground">Active workspace</p>
-                  <p className="mt-1 text-[11px] text-subtle">Real-time activity across your agents</p>
+                  <p className="mt-1 text-[11px] text-subtle">
+                    Real-time activity across your agents
+                  </p>
                 </div>
                 <StatusDot />
               </div>
@@ -257,19 +262,19 @@ export default async function DashboardPage() {
               </div>
 
               <div className="mt-5 flex h-[62px] items-end gap-1.5">
-                {workflowBars.map((value, index) => (
+                {workflowBars.map((bar, index) => (
                   <span
-                    key={index}
+                    key={bar.date}
                     className="flex-1 rounded-[3px]"
                     style={{
-                      height: `${Math.max(12, (value / maxBar) * 100)}%`,
+                      height: `${Math.max(12, (bar.value / maxBar) * 100)}%`,
                       background:
                         index === workflowBars.length - 1
                           ? "#C7BFFA"
                           : "linear-gradient(180deg, #6F63D6 0%, #4A4095 100%)",
                       opacity: index === workflowBars.length - 1 ? 1 : 0.75,
                     }}
-                    title={`${value} runs`}
+                    title={`${bar.value} runs`}
                   />
                 ))}
               </div>
@@ -372,7 +377,10 @@ export default async function DashboardPage() {
                   <tbody>
                     {avoidableTop.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="px-5 py-10 text-center text-[12.5px] text-subtle">
+                        <td
+                          colSpan={4}
+                          className="px-5 py-10 text-center text-[12.5px] text-subtle"
+                        >
                           No open findings. Every workflow is inside its budget.
                         </td>
                       </tr>

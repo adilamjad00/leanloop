@@ -34,8 +34,8 @@ describe("Aggregation", () => {
     const findings = aggregateHits(hits, 100);
 
     expect(findings).toHaveLength(2);
-    expect(findings[0].occurrences).toBe(2);
-    expect(findings[0].wastedCostUsd).toBeCloseTo(0.11, 5);
+    expect(findings[0]?.occurrences).toBe(2);
+    expect(findings[0]?.wastedCostUsd).toBeCloseTo(0.11, 5);
   });
 
   it("calculates low confidence for <20 occurrences", () => {
@@ -49,8 +49,8 @@ describe("Aggregation", () => {
 
     const findings = aggregateHits(hits, 100);
 
-    expect(findings[0].occurrences).toBe(10);
-    expect(findings[0].confidence).toBe("low");
+    expect(findings[0]?.occurrences).toBe(10);
+    expect(findings[0]?.confidence).toBe("low");
   });
 
   it("calculates medium confidence for 20+ occurrences with deterministic detector", () => {
@@ -66,8 +66,8 @@ describe("Aggregation", () => {
 
     const findings = aggregateHits(hits, 100);
 
-    expect(findings[0].occurrences).toBe(25);
-    expect(findings[0].confidence).toBe("medium");
+    expect(findings[0]?.occurrences).toBe(25);
+    expect(findings[0]?.confidence).toBe("medium");
   });
 
   it("calculates low confidence when all outcomes are inferred", () => {
@@ -83,7 +83,7 @@ describe("Aggregation", () => {
 
     const findings = aggregateHits(hits, 100);
 
-    expect(findings[0].confidence).toBe("low");
+    expect(findings[0]?.confidence).toBe("low");
   });
 
   it("calculates medium confidence for D3 with fewer occurrences", () => {
@@ -99,8 +99,8 @@ describe("Aggregation", () => {
 
     const findings = aggregateHits(hits, 100);
 
-    expect(findings[0].occurrences).toBe(15);
-    expect(findings[0].confidence).toBe("medium");
+    expect(findings[0]?.occurrences).toBe(15);
+    expect(findings[0]?.confidence).toBe("medium");
   });
 
   it("generates detector-specific titles", () => {
@@ -121,8 +121,8 @@ describe("Aggregation", () => {
 
     const findings = aggregateHits(hits, 100);
 
-    expect(findings[2].title).toContain("2k tokens");
-    expect(findings[1].title).toContain("search");
+    expect(findings[2]?.title).toContain("2k tokens");
+    expect(findings[1]?.title).toContain("search");
   });
 
   it("calculates monthly savings estimate", () => {
@@ -136,7 +136,7 @@ describe("Aggregation", () => {
     const findings = aggregateHits(hits, 100);
 
     // 4 hits with 1.0 each = 4.0 total, averaged over 4 hits * 30 = 30.0 estimated
-    expect(findings[0].monthlySavingsEstimate).toBeCloseTo(30, 1);
+    expect(findings[0]?.monthlySavingsEstimate).toBeCloseTo(30, 1);
   });
 
   it("calculates CPST delta", () => {
@@ -149,7 +149,7 @@ describe("Aggregation", () => {
 
     // 2.0 total, averaged = 30 monthly savings, 50 monthly tasks
     // CPST delta = 30 / 50 = 0.6
-    expect(findings[0].cpstDeltaUsd).toBeCloseTo(0.6, 1);
+    expect(findings[0]?.cpstDeltaUsd).toBeCloseTo(0.6, 1);
   });
 
   it("ranks findings by monthly savings", () => {
@@ -162,9 +162,9 @@ describe("Aggregation", () => {
     const findings = aggregateHits(hits, 100);
     const ranked = rankFindings(findings);
 
-    expect(ranked[0].detectorId).toBe("D2_REDUNDANT_TOOL_CALL");
-    expect(ranked[1].detectorId).toBe("D3_UNCACHED_PREFIX");
-    expect(ranked[2].detectorId).toBe("D1_LOOP");
+    expect(ranked[0]?.detectorId).toBe("D2_REDUNDANT_TOOL_CALL");
+    expect(ranked[1]?.detectorId).toBe("D3_UNCACHED_PREFIX");
+    expect(ranked[2]?.detectorId).toBe("D1_LOOP");
   });
 
   it("keeps recent hits sorted by timestamp", () => {
@@ -176,8 +176,8 @@ describe("Aggregation", () => {
 
     const findings = aggregateHits(hits, 100);
 
-    expect(findings[0].lastOccurrence).toBe(now - 500);
-    expect(findings[0].recentHits[0].timestamp).toBe(now - 500);
+    expect(findings[0]?.lastOccurrence).toBe(now - 500);
+    expect(findings[0]?.recentHits[0]?.timestamp).toBe(now - 500);
   });
 
   it("handles empty findings", () => {

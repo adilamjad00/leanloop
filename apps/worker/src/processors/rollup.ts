@@ -1,4 +1,3 @@
-import { calculateCpst } from "@leanloop/analysis";
 import { createRepos } from "@leanloop/db";
 import type { Job } from "bullmq";
 
@@ -60,9 +59,8 @@ export async function rollupProcessor(job: Job<RollupJob>) {
       const totalCostUsd = group.reduce((sum: number, t: any) => sum + (t.totalCostUsd || 0), 0);
       // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
       const successTraces = group.filter((t: any) => t.outcome === "success");
-      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
-      // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
       const successCostUsd = successTraces.reduce(
+        // biome-ignore lint/suspicious/noExplicitAny: Type from database layer
         (sum: number, t: any) => sum + (t.totalCostUsd || 0),
         0,
       );
@@ -82,7 +80,9 @@ export async function rollupProcessor(job: Job<RollupJob>) {
       // Upsert CPST daily record
       await repos.upsertCpstDaily(projectId, rollupDay, taskType || "", model || "", {
         ...stats,
-        cpstUsd: cpst,
+        totalCostUsd: stats.totalCostUsd.toFixed(6),
+        successCostUsd: stats.successCostUsd.toFixed(6),
+        cpstUsd: cpst === null ? null : cpst.toFixed(6),
         dirty: 0,
       });
 

@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { v4 as uuid } from "uuid";
 
@@ -54,10 +54,7 @@ export async function createUploadSession(projectId: string): Promise<UploadSess
   return session;
 }
 
-export async function completeUpload(
-  uploadId: string,
-  fileSize: number,
-): Promise<UploadSession> {
+export async function completeUpload(uploadId: string, fileSize: number): Promise<UploadSession> {
   const session = activeUploads.get(uploadId);
   if (!session) {
     throw new Error("Upload session not found");
@@ -97,14 +94,14 @@ export async function streamJsonlFromS3(
   let buffer = "";
 
   // Convert stream to async iterator
-  const iterator = (body as any)[Symbol.asyncIterator]?.();
+  const stream = body && typeof body === "object" ? (body as AsyncIterable<Uint8Array>) : null;
 
-  if (!iterator) {
+  if (!stream) {
     throw new Error("Stream is not async iterable");
   }
 
-  for await (const chunk of iterator) {
-    buffer += chunk.toString("utf-8");
+  for await (const chunk of stream) {
+    buffer += Buffer.from(chunk).toString("utf-8");
     bytesProcessed += chunk.length;
 
     // Process complete lines
@@ -112,7 +109,7 @@ export async function streamJsonlFromS3(
     buffer = lines[lines.length - 1] || "";
 
     for (let i = 0; i < lines.length - 1; i++) {
-      const line = lines[i].trim();
+      const line = lines[i]?.trim();
       if (line) {
         await onLine(line);
         lineCount++;

@@ -1,8 +1,9 @@
-import Link from "next/link";
+import { Brand } from "@/components/brand";
+import { Badge } from "@/components/ui";
 import {
+  Activity,
   ArrowRight,
   ArrowUpRight,
-  Activity,
   Check,
   Database,
   Gauge,
@@ -14,18 +15,62 @@ import {
   TrendingDown,
   Zap,
 } from "lucide-react";
-import { Brand } from "@/components/brand";
-import { Badge } from "@/components/ui";
+import Link from "next/link";
+
+const AGENT_TRAFFIC_BARS = [
+  38, 44, 41, 52, 49, 58, 54, 62, 57, 66, 61, 70, 65, 74, 69, 78, 72, 81, 76, 84, 79, 88, 82, 90,
+  85, 93, 88, 96, 91, 100,
+].map((height, index) => ({ id: `traffic-${index}`, height }));
 
 const DETECTORS = [
-  { id: "D1", name: "Loops", copy: "Agent repeats the same step without progress.", tone: "text-danger" },
-  { id: "D2", name: "Redundant calls", copy: "Identical read-only tool calls in one run.", tone: "text-amber" },
-  { id: "D3", name: "Uncached prefix", copy: "Static prompts billed as fresh input every turn.", tone: "text-cyan" },
-  { id: "D4", name: "Oversized model", copy: "A frontier model doing a small model's job.", tone: "text-brand-200" },
-  { id: "D5", name: "Trajectory bloat", copy: "Turns and context that never change the answer.", tone: "text-emerald" },
-  { id: "D6", name: "Oversized results", copy: "Raw HTML and JSON flooding the context window.", tone: "text-amber" },
-  { id: "D7", name: "Unused tools", copy: "Tool definitions shipped but never called.", tone: "text-cyan" },
-  { id: "D8", name: "Retry storms", copy: "Rate-limit retries multiplying spend.", tone: "text-danger" },
+  {
+    id: "D1",
+    name: "Loops",
+    copy: "Agent repeats the same step without progress.",
+    tone: "text-danger",
+  },
+  {
+    id: "D2",
+    name: "Redundant calls",
+    copy: "Identical read-only tool calls in one run.",
+    tone: "text-amber",
+  },
+  {
+    id: "D3",
+    name: "Uncached prefix",
+    copy: "Static prompts billed as fresh input every turn.",
+    tone: "text-cyan",
+  },
+  {
+    id: "D4",
+    name: "Oversized model",
+    copy: "A frontier model doing a small model's job.",
+    tone: "text-brand-200",
+  },
+  {
+    id: "D5",
+    name: "Trajectory bloat",
+    copy: "Turns and context that never change the answer.",
+    tone: "text-emerald",
+  },
+  {
+    id: "D6",
+    name: "Oversized results",
+    copy: "Raw HTML and JSON flooding the context window.",
+    tone: "text-amber",
+  },
+  {
+    id: "D7",
+    name: "Unused tools",
+    copy: "Tool definitions shipped but never called.",
+    tone: "text-cyan",
+  },
+  {
+    id: "D8",
+    name: "Retry storms",
+    copy: "Rate-limit retries multiplying spend.",
+    tone: "text-danger",
+  },
 ];
 
 const STEPS = [
@@ -72,7 +117,10 @@ export default function HomePage() {
             </Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Link href="/auth" className="hidden text-[12.5px] text-muted-foreground hover:text-foreground sm:block">
+            <Link
+              href="/auth"
+              className="hidden text-[12.5px] text-muted-foreground hover:text-foreground sm:block"
+            >
               Sign in
             </Link>
             <Link href="/dashboard" className="btn-primary">
@@ -141,18 +189,23 @@ export default function HomePage() {
                   <span className="text-[11px] font-semibold">LeanLoop</span>
                 </div>
                 <div className="mt-4 space-y-0.5 text-[10px]">
-                  {["Dashboard", "Findings", "Waste report", "Traces", "Replay lab", "Settings"].map(
-                    (item, index) => (
-                      <div
-                        key={item}
-                        className={`rounded px-2 py-1.5 ${
-                          index === 0 ? "bg-elevated text-foreground" : "text-subtle"
-                        }`}
-                      >
-                        {item}
-                      </div>
-                    ),
-                  )}
+                  {[
+                    "Dashboard",
+                    "Findings",
+                    "Waste report",
+                    "Traces",
+                    "Replay lab",
+                    "Settings",
+                  ].map((item, index) => (
+                    <div
+                      key={item}
+                      className={`rounded px-2 py-1.5 ${
+                        index === 0 ? "bg-elevated text-foreground" : "text-subtle"
+                      }`}
+                    >
+                      {item}
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -176,12 +229,18 @@ export default function HomePage() {
 
                 <div className="mt-4 grid gap-2 sm:grid-cols-3">
                   <div className="rounded-lg border border-brand/30 bg-gradient-to-br from-[#1A1838] to-[#131315] p-3">
-                    <p className="text-[9px] uppercase tracking-[0.1em] text-brand-200/80">Waste review</p>
-                    <p className="mt-1.5 font-display text-[22px] leading-none text-foreground">4 issues</p>
+                    <p className="text-[9px] uppercase tracking-[0.1em] text-brand-200/80">
+                      Waste review
+                    </p>
+                    <p className="mt-1.5 font-display text-[22px] leading-none text-foreground">
+                      4 issues
+                    </p>
                     <p className="mt-1 text-[9.5px] text-subtle">$101.52 recoverable / mo</p>
                   </div>
                   <div className="rounded-lg border border-line bg-panel p-3">
-                    <p className="text-[9px] uppercase tracking-[0.1em] text-subtle">Cost / success</p>
+                    <p className="text-[9px] uppercase tracking-[0.1em] text-subtle">
+                      Cost / success
+                    </p>
                     <p className="mt-1.5 text-[22px] font-semibold leading-none text-foreground">
                       $0.038
                     </p>
@@ -190,7 +249,9 @@ export default function HomePage() {
                     </p>
                   </div>
                   <div className="rounded-lg border border-line bg-panel p-3">
-                    <p className="text-[9px] uppercase tracking-[0.1em] text-subtle">Success rate</p>
+                    <p className="text-[9px] uppercase tracking-[0.1em] text-subtle">
+                      Success rate
+                    </p>
                     <p className="mt-1.5 text-[22px] font-semibold leading-none text-foreground">
                       94.7%
                     </p>
@@ -204,14 +265,11 @@ export default function HomePage() {
                     <span className="text-[8.5px] text-subtle">last 30 days</span>
                   </div>
                   <div className="mt-3 flex h-[74px] items-end gap-[3px]">
-                    {[
-                      38, 44, 41, 52, 49, 58, 54, 62, 57, 66, 61, 70, 65, 74, 69, 78, 72, 81, 76, 84,
-                      79, 88, 82, 90, 85, 93, 88, 96, 91, 100,
-                    ].map((height, index) => (
+                    {AGENT_TRAFFIC_BARS.map((bar) => (
                       <span
-                        key={index}
+                        key={bar.id}
                         className="flex-1 rounded-t-[2px] bg-gradient-to-t from-brand-700/40 to-brand-300/90"
-                        style={{ height: `${height}%` }}
+                        style={{ height: `${bar.height}%` }}
                       />
                     ))}
                   </div>
@@ -402,7 +460,9 @@ $ leanloop audit runs.jsonl
                 { label: "Delta", value: "−63.7%", tone: "text-emerald" },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-line bg-surface p-3">
-                  <p className="text-[9.5px] uppercase tracking-[0.1em] text-subtle">{item.label}</p>
+                  <p className="text-[9.5px] uppercase tracking-[0.1em] text-subtle">
+                    {item.label}
+                  </p>
                   <p className={`mt-1 text-[18px] font-semibold tabular-nums ${item.tone}`}>
                     {item.value}
                   </p>
@@ -426,11 +486,16 @@ $ leanloop audit runs.jsonl
               </p>
             </div>
             <div className="space-y-1.5">
-              {["Hash-only payloads", "Per-project retention", "SSRF-guarded imports"].map((item) => (
-                <div key={item} className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                  <Check className="h-3 w-3 text-emerald" /> {item}
-                </div>
-              ))}
+              {["Hash-only payloads", "Per-project retention", "SSRF-guarded imports"].map(
+                (item) => (
+                  <div
+                    key={item}
+                    className="flex items-center gap-2 text-[11px] text-muted-foreground"
+                  >
+                    <Check className="h-3 w-3 text-emerald" /> {item}
+                  </div>
+                ),
+              )}
             </div>
           </div>
         </div>
@@ -440,7 +505,9 @@ $ leanloop audit runs.jsonl
       <section id="pricing" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="text-center">
           <p className="section-label">Pricing</p>
-          <h2 className="mt-2 font-display text-[2.15rem] text-foreground">Start on the free tier.</h2>
+          <h2 className="mt-2 font-display text-[2.15rem] text-foreground">
+            Start on the free tier.
+          </h2>
           <p className="mt-2 text-[12.5px] text-muted-foreground">
             Upgrade when retention and replay matter. No credit card for the trial.
           </p>
@@ -491,7 +558,10 @@ $ leanloop audit runs.jsonl
               <p className="mt-1 text-[11px] text-muted-foreground">{plan.spans}</p>
               <ul className="mt-4 space-y-2">
                 {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-[11.5px] text-muted-foreground">
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2 text-[11.5px] text-muted-foreground"
+                  >
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald" />
                     {feature}
                   </li>

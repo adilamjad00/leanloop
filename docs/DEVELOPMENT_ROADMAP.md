@@ -10,7 +10,7 @@ Calendar assumes one founder working full time with Claude Code. Adjust as neede
 | 3 | 5 to 7 | Product UI | Onboarding, Overview, Waste Report, Findings, Trace viewer, Settings |
 | 4 | 7 to 9 | Replay Lab + patches | Replay engine, judge, verdicts, patch export |
 | 5 | 9 to 10 | Hardening + private beta | Security checks, isolation tests, perf tests, docs site, 5 partners live |
-| 6 | 10 to 14 | Launch | Public CLI, Stripe, Show HN, State of Agent Waste report |
+| 6 | 10 to 14 | Launch | Public CLI, Polar, Show HN, State of Agent Waste report |
 | 7 | 14 to 20 | Growth features | Python SDK, Langfuse importer, GitHub App PRs, CI check, Slack alerts, fix verification |
 | 8 | 20 to 30 | Guard runtime | Budgets, loop breakers, step model policies in SDKs, policy rollout with canary |
 | 9 | 30+ | Scale and enterprise | RLS, SAML, audit log, self-host, ClickHouse, VS Code extension, recommendation model from proven-fix data |

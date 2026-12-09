@@ -1,23 +1,10 @@
-import Link from "next/link";
-import {
-  ArrowLeft,
-  Bot,
-  CircleDollarSign,
-  Clock3,
-  Cpu,
-  Hash,
-  TriangleAlert,
-} from "lucide-react";
-import { Badge, Card, EmptyState } from "@/components/ui";
 import { CopyButton } from "@/components/copy-button";
+import { Badge, Card } from "@/components/ui";
 import { getTraceDetail, getWorkspaceContext } from "@/lib/data";
-import {
-  formatDuration,
-  formatNumber,
-  formatPercent,
-  formatUsd,
-  titleCase,
-} from "@/lib/format";
+import { formatDuration, formatNumber, formatPercent, formatUsd, titleCase } from "@/lib/format";
+import { ArrowLeft, Bot, CircleDollarSign, Clock3, Cpu, Hash } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +15,13 @@ const KIND_TONE: Record<string, string> = {
   agent: "bg-emerald-soft border-emerald/30 text-emerald",
 };
 
-function tokenTotal(spans: { inputTokens: number | null; outputTokens: number | null; cacheReadTokens: number | null }[]) {
+function tokenTotal(
+  spans: {
+    inputTokens: number | null;
+    outputTokens: number | null;
+    cacheReadTokens: number | null;
+  }[],
+) {
   return spans.reduce(
     (acc, span) =>
       acc + (span.inputTokens ?? 0) + (span.outputTokens ?? 0) + (span.cacheReadTokens ?? 0),
@@ -43,29 +36,11 @@ export default async function TraceDetailPage({
 }) {
   const workspace = await getWorkspaceContext();
   const { id } = await params;
-  const detail = workspace ? await getTraceDetail(workspace.workspaceId, decodeURIComponent(id)) : null;
+  const detail = workspace
+    ? await getTraceDetail(workspace.workspaceId, decodeURIComponent(id))
+    : null;
 
-  if (!detail) {
-    return (
-      <div className="space-y-5">
-        <Link href="/dashboard/traces" className="btn-ghost w-fit px-0 hover:bg-transparent">
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to traces
-        </Link>
-        <Card className="p-8">
-          <EmptyState
-            icon={<TriangleAlert className="h-7 w-7" />}
-            title="Trace not found"
-            description="This trace does not exist in the selected workspace, or it has been removed by retention."
-            action={
-              <Link href="/dashboard/traces" className="btn-primary">
-                Browse traces
-              </Link>
-            }
-          />
-        </Card>
-      </div>
-    );
-  }
+  if (!detail) notFound();
 
   const { trace, spans } = detail;
   const startMs = Math.min(...spans.map((span) => span.startTime.getTime()));
@@ -106,7 +81,11 @@ export default async function TraceDetailPage({
             <p className="section-label">Trace</p>
             <Badge
               tone={
-                trace.outcome === "failure" ? "danger" : trace.outcome === "success" ? "emerald" : "neutral"
+                trace.outcome === "failure"
+                  ? "danger"
+                  : trace.outcome === "success"
+                    ? "emerald"
+                    : "neutral"
               }
             >
               {trace.outcome ?? "unknown"}
@@ -117,8 +96,8 @@ export default async function TraceDetailPage({
             {trace.traceId}
           </h1>
           <p className="mt-1.5 text-[12.5px] text-muted-foreground">
-            {titleCase(trace.taskType ?? "Unclassified task")} · {trace.agentName ?? "Unassigned agent"}{" "}
-            · {trace.release ?? "no release tag"}
+            {titleCase(trace.taskType ?? "Unclassified task")} ·{" "}
+            {trace.agentName ?? "Unassigned agent"} · {trace.release ?? "no release tag"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -181,18 +160,42 @@ export default async function TraceDetailPage({
         <div className="divide-y divide-line/50">
           {spans.map((span) => {
             const offset = ((span.startTime.getTime() - startMs) / totalMs) * 100;
-            const width = Math.max(1.5, ((span.endTime.getTime() - span.startTime.getTime()) / totalMs) * 100);
+            const width = Math.max(
+              1.5,
+              ((span.endTime.getTime() - span.startTime.getTime()) / totalMs) * 100,
+            );
             const tone = KIND_TONE[span.kind] ?? "bg-elevated border-line text-muted-foreground";
             return (
               <div key={span.spanId} className="px-5 py-3 transition-colors hover:bg-elevated/30">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${tone}`}>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${tone}`}
+                  >
                     {span.kind}
                   </span>
                   <span className="text-[12.5px] text-foreground">{span.name}</span>
                   {span.model && (
-                    <span className="font-mono text-[10.5px] text-muted-foreground">{span.model}</span>
+                    <span className="font-mono text-[10.5px] text-muted-foreground">
+                      {span.model}
+                    </span>
                   )}
+                  {span.kind === "llm" &&
+                    span.model === "gpt-4o" &&
+                    ["owner", "admin"].includes(workspace?.role ?? "") && (
+                      <Link
+                        className="text-xs text-cyan hover:underline"
+                        href={{
+                          pathname: "/dashboard/replay",
+                          query: {
+                            projectId: trace.projectId,
+                            traceId: trace.traceId,
+                            spanId: span.spanId,
+                          },
+                        }}
+                      >
+                        Test replay recipe
+                      </Link>
+                    )}
                   {span.status === "error" && (
                     <Badge tone="danger">{span.errorClass ?? "error"}</Badge>
                   )}
@@ -223,10 +226,17 @@ export default async function TraceDetailPage({
                   <span>in {formatNumber(span.inputTokens ?? 0)}</span>
                   <span>out {formatNumber(span.outputTokens ?? 0)}</span>
                   {(span.cacheReadTokens ?? 0) > 0 && (
-                    <span className="text-emerald">cached {formatNumber(span.cacheReadTokens ?? 0)}</span>
+                    <span className="text-emerald">
+                      cached {formatNumber(span.cacheReadTokens ?? 0)}
+                    </span>
                   )}
-                  {(span.resultTokens ?? 0) > 0 && <span>result {formatNumber(span.resultTokens ?? 0)}</span>}
-                  <span>{formatPercent(((span.endTime.getTime() - startMs) / totalMs) * 100, 0)} into run</span>
+                  {(span.resultTokens ?? 0) > 0 && (
+                    <span>result {formatNumber(span.resultTokens ?? 0)}</span>
+                  )}
+                  <span>
+                    {formatPercent(((span.endTime.getTime() - startMs) / totalMs) * 100, 0)} into
+                    run
+                  </span>
                 </div>
               </div>
             );
@@ -238,7 +248,9 @@ export default async function TraceDetailPage({
         <Card className="overflow-hidden">
           <div className="border-b border-line/70 px-5 py-3.5">
             <h2 className="text-[14px] font-semibold text-foreground">Model breakdown</h2>
-            <p className="mt-0.5 text-[11.5px] text-subtle">Cost and tokens per model in this run</p>
+            <p className="mt-0.5 text-[11.5px] text-subtle">
+              Cost and tokens per model in this run
+            </p>
           </div>
           <table className="w-full text-left">
             <thead>
@@ -253,7 +265,9 @@ export default async function TraceDetailPage({
               {costByModel.map((row) => (
                 <tr key={row.model} className="border-b border-line/40 text-[12px]">
                   <td className="px-5 py-2.5 font-mono text-[11px] text-foreground">{row.model}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">{row.calls}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
+                    {row.calls}
+                  </td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
                     {formatNumber(row.input + row.output)}
                   </td>
@@ -270,15 +284,15 @@ export default async function TraceDetailPage({
           <h2 className="text-[14px] font-semibold text-foreground">Run context</h2>
           <dl className="mt-3 space-y-2.5 text-[12px]">
             <Row label="Outcome source" value={trace.outcomeSource ?? "not recorded"} />
-            <Row label="Outcome score" value={trace.outcomeScore ? Number(trace.outcomeScore).toFixed(3) : "—"} />
+            <Row
+              label="Outcome score"
+              value={trace.outcomeScore ? Number(trace.outcomeScore).toFixed(3) : "—"}
+            />
             <Row label="Environment" value={trace.environment ?? "production"} />
             <Row label="Release" value={trace.release ?? "—"} />
             <Row label="Started" value={trace.firstSeenAt.toLocaleString("en-US")} />
             <Row label="External task" value={trace.externalTaskId ?? "—"} />
-            <Row
-              label="Cache reads"
-              value={`${formatNumber(trace.cacheReadTokens ?? 0)} tokens`}
-            />
+            <Row label="Cache reads" value={`${formatNumber(trace.cacheReadTokens ?? 0)} tokens`} />
           </dl>
         </Card>
       </div>

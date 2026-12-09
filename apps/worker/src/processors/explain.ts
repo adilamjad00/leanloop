@@ -82,7 +82,7 @@ export async function explainProcessor(job: Job<ExplainJob>) {
 **Issue:** ${detectorInfo.name}
 **Impact:** ${detectorInfo.impact}
 **Occurrences:** ${finding.occurrences30d}
-**Estimated Monthly Savings:** $${finding.estMonthlySavingsUsd.toFixed(2)}
+**Estimated Monthly Savings:** $${Number(finding.estMonthlySavingsUsd).toFixed(2)}
 
 Provide:
 1. A brief explanation of why this happens (1-2 sentences)
@@ -94,13 +94,12 @@ Format as plain text with clear sections.`,
       ],
     });
 
-    const explanation =
-      message.content[0].type === "text" ? message.content[0].text : "";
+    const block = message.content[0];
+    const explanation = block?.type === "text" ? block.text : "";
 
     // Update finding with explanation
     await repos.updateFinding(findingId, projectId, {
-      explanation,
-      explainedAt: new Date(),
+      explanationMd: explanation,
     });
 
     console.log(`[explain] Generated explanation for finding ${findingId}`);

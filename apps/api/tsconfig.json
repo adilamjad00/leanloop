@@ -3,7 +3,10 @@
   "compilerOptions": {
     "lib": ["es2022"],
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "paths": {
+      "@leanloop/*": ["../../packages/*/dist"]
+    }
   },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]

@@ -75,10 +75,10 @@ LeanLoop is a production-ready AI agent optimization platform that detects waste
   - Success metrics (4+ NPS, 80%+ accuracy)
 
 ### Phase 6: Launch ✓
-- **P6-T01**: ✅ Stripe Billing
+- **P6-T01: ✅ Polar Billing
   - 3-tier plans (Starter $29, Pro $99, Enterprise)
   - Usage-based metering for overage costs
-  - Customer portal for Stripe management
+  - Customer portal for Polar management
   - Webhook handling and subscription lifecycle
 - **P6-T02**: ✅ npm Publishing
   - Publish to npm with provenance attestation

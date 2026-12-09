@@ -60,4 +60,4 @@ Customer traces contain prompts, outputs and tool results. Treat every payload a
 
 ## 6. Subprocessors (planned)
 
-Hosting (Vercel, Fly.io or Railway), database (Neon or AWS), Redis host, Cloudflare R2, Resend, Stripe, Sentry. List kept public.
+Hosting (Vercel, Fly.io or Railway), database (Neon or AWS), Redis host, Cloudflare R2, Resend, Polar, Sentry. List kept public.

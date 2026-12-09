@@ -1,12 +1,29 @@
-import Link from "next/link";
-import { ArrowUpRight, Check, CreditCard, Gauge, Sparkles } from "lucide-react";
+import { openBillingPortal, startCheckout } from "@/app/actions/billing";
 import { Badge, Card, Meter } from "@/components/ui";
-import { getProjects, getUsageSummary, getWorkspaceContext } from "@/lib/data";
-import { formatNumber, titleCase } from "@/lib/format";
+import { getBillingState, getProjects, getWorkspaceContext } from "@/lib/data";
+import { canonicalPlanId, formatNumber, formatUsd, planLabel } from "@/lib/format";
+import { ArrowUpRight, Check, CreditCard, Gauge, Sparkles } from "lucide-react";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 const PLANS = [
+  {
+    id: "early",
+    name: "Early Adopter",
+    price: "$15",
+    period: "month",
+    blurb: "For the first 30 customers. Price locked in.",
+    spans: "100k spans / month",
+    features: [
+      "3 projects",
+      "5 API keys",
+      "30-day retention",
+      "Detectors D1–D4",
+      "Community support",
+    ],
+    highlighted: true,
+  },
   {
     id: "starter",
     name: "Starter",
@@ -14,7 +31,13 @@ const PLANS = [
     period: "month",
     blurb: "For a single agent in production.",
     spans: "100k spans / month",
-    features: ["3 projects", "5 API keys", "30-day retention", "Detectors D1–D4", "Community support"],
+    features: [
+      "3 projects",
+      "5 API keys",
+      "30-day retention",
+      "Detectors D1–D4",
+      "Community support",
+    ],
   },
   {
     id: "professional",
@@ -31,7 +54,6 @@ const PLANS = [
       "Replay lab",
       "Email support",
     ],
-    highlighted: true,
   },
   {
     id: "enterprise",
@@ -51,18 +73,48 @@ const PLANS = [
   },
 ];
 
-export default async function BillingPage() {
+export default async function BillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ checkout?: string; error?: string }>;
+}) {
+  const params = await searchParams;
   const workspace = await getWorkspaceContext();
-  const usage = workspace
-    ? await getUsageSummary(workspace.workspaceId, workspace.spanQuotaMonthly)
-    : { spanCount: 0, quota: 100_000, month: "" };
+  const billing = workspace
+    ? await getBillingState(workspace.workspaceId, workspace.spanQuotaMonthly)
+    : {
+        subscription: null,
+        invoices: [],
+        usage: { spanCount: 0, quota: 100_000, month: "" },
+      };
+  const usage = billing.usage;
   const projects = workspace ? await getProjects(workspace.workspaceId) : [];
-  const rawPlan = workspace?.plan ?? "free";
-  const planId =
-    rawPlan === "pro" ? "professional" : rawPlan === "team" || rawPlan === "scale" ? "enterprise" : rawPlan;
+  const rawPlan = billing.subscription?.planId ?? workspace?.plan ?? "free";
+  const planId = canonicalPlanId(rawPlan);
   const percent = (usage.spanCount / Math.max(usage.quota, 1)) * 100;
-  const currentName =
-    planId === "free" ? "Free" : (PLANS.find((plan) => plan.id === planId)?.name ?? titleCase(rawPlan));
+  const currentName = planLabel(rawPlan);
+  const notice =
+    params.checkout === "success"
+      ? {
+          tone: "success" as const,
+          text: "Checkout complete. Your plan updates as soon as Polar confirms the subscription.",
+        }
+      : params.checkout === "cancelled"
+        ? {
+            tone: "neutral" as const,
+            text: "Checkout was cancelled. Your current plan is unchanged.",
+          }
+        : params.error
+          ? {
+              tone: "error" as const,
+              text:
+                params.error === "checkout"
+                  ? "Checkout could not be started. Polar keys or product ids may not be configured in this environment."
+                  : params.error === "portal"
+                    ? "The customer portal is unavailable for this workspace."
+                    : "That billing request could not be completed.",
+            }
+          : null;
 
   return (
     <div className="space-y-5">
@@ -74,10 +126,33 @@ export default async function BillingPage() {
             Plan, usage and invoices for {workspace?.workspaceName ?? "your workspace"}.
           </p>
         </div>
-        <Badge tone="brand">
-          <CreditCard className="h-3 w-3" /> {currentName} plan
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge tone="brand">
+            <CreditCard className="h-3 w-3" /> {currentName} plan
+          </Badge>
+          {billing.subscription?.planId && billing.subscription.planId !== "free" && (
+            <form action={openBillingPortal}>
+              <button type="submit" className="btn px-3 py-2 text-[12px]">
+                Manage billing
+              </button>
+            </form>
+          )}
+        </div>
       </header>
+
+      {notice && (
+        <div
+          className={`rounded-lg border px-4 py-3 text-[12px] leading-relaxed ${
+            notice.tone === "success"
+              ? "border-emerald/25 bg-emerald-soft text-emerald"
+              : notice.tone === "error"
+                ? "border-amber/25 bg-amber-soft text-amber"
+                : "border-line bg-elevated text-muted-foreground"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
 
       <Card className="relative overflow-hidden p-5">
         <div className="pointer-events-none absolute inset-0 bg-hero-glow opacity-40" />
@@ -124,12 +199,15 @@ export default async function BillingPage() {
         </div>
       </Card>
 
-      <div className="rounded-lg border border-amber/25 bg-amber-soft px-4 py-3 text-[12px] leading-relaxed text-amber">
-        Billing is not connected in this environment. Upgrades are handled by the LeanLoop team —
-        Stripe keys and the webhook secret need to be configured before self-serve checkout works.
-      </div>
+      {!billing.subscription && (
+        <div className="rounded-lg border border-line bg-elevated px-4 py-3 text-[12px] leading-relaxed text-muted-foreground">
+          You are on the free tier. Choose a plan to start a Polar checkout. Enterprise plans are
+          handled by sales. If checkout is unavailable, Polar keys and product ids have not been
+          configured in this environment.
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((plan) => {
           const active = plan.id === planId;
           return (
@@ -139,37 +217,59 @@ export default async function BillingPage() {
             >
               {plan.highlighted && (
                 <span className="absolute right-4 top-4 rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-200">
-                  Popular
+                  First 30
                 </span>
               )}
               <p className="text-[13px] font-semibold text-foreground">{plan.name}</p>
-              <p className="mt-1 min-h-[32px] text-[11.5px] leading-relaxed text-subtle">{plan.blurb}</p>
+              <p className="mt-1 min-h-[32px] text-[11.5px] leading-relaxed text-subtle">
+                {plan.blurb}
+              </p>
               <div className="mt-3 flex items-baseline gap-1">
-                <span className="text-[28px] font-semibold tracking-tight text-foreground">{plan.price}</span>
+                <span className="text-[28px] font-semibold tracking-tight text-foreground">
+                  {plan.price}
+                </span>
                 {plan.period && <span className="text-[11.5px] text-subtle">/{plan.period}</span>}
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">{plan.spans}</p>
               <ul className="mt-4 space-y-2">
                 {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-[11.5px] text-muted-foreground">
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2 text-[11.5px] text-muted-foreground"
+                  >
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald" />
                     {feature}
                   </li>
                 ))}
               </ul>
-              <a
-                href={`mailto:sales@leanloop.dev?subject=${encodeURIComponent(`Upgrade to ${plan.name}`)}`}
-                className={`mt-5 flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[12px] font-semibold transition-colors ${
-                  active
-                    ? "border border-line bg-elevated text-muted-foreground"
-                    : plan.highlighted
-                      ? "bg-brand text-white hover:bg-brand-400"
-                      : "border border-line bg-elevated text-foreground hover:bg-[#232327]"
-                }`}
-              >
-                {active ? "Current plan" : plan.id === "enterprise" ? "Contact sales" : "Request upgrade"}
-                {!active && <ArrowUpRight className="h-3 w-3" />}
-              </a>
+              {active ? (
+                <span className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-2 text-[12px] font-semibold text-muted-foreground">
+                  Current plan
+                </span>
+              ) : plan.id === "enterprise" ? (
+                <a
+                  href={`mailto:sales@leanloop.dev?subject=${encodeURIComponent(`Upgrade to ${plan.name}`)}`}
+                  className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-2 text-[12px] font-semibold text-foreground transition-colors hover:bg-[#232327]"
+                >
+                  Contact sales
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              ) : (
+                <form action={startCheckout} className="mt-5">
+                  <input type="hidden" name="planId" value={plan.id} />
+                  <button
+                    type="submit"
+                    className={`flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[12px] font-semibold transition-colors ${
+                      plan.highlighted
+                        ? "bg-brand text-white hover:bg-brand-400"
+                        : "border border-line bg-elevated text-foreground hover:bg-[#232327]"
+                    }`}
+                  >
+                    Upgrade to {plan.name}
+                    <ArrowUpRight className="h-3 w-3" />
+                  </button>
+                </form>
+              )}
             </Card>
           );
         })}
@@ -178,14 +278,49 @@ export default async function BillingPage() {
       <Card className="p-5">
         <h2 className="text-[14px] font-semibold text-foreground">Invoices</h2>
         <p className="mt-1 text-[12px] text-subtle">
-          Invoices appear here once a paid plan is active.
+          {billing.invoices.length > 0
+            ? "Invoices synced from Polar."
+            : "Invoices appear here once a paid plan is active."}
         </p>
-        <div className="mt-4 rounded-lg border border-dashed border-line px-4 py-8 text-center">
-          <p className="text-[12.5px] text-muted-foreground">No invoices yet.</p>
-          <Link href="/docs" className="mt-1.5 inline-block text-[11.5px] text-brand-200 hover:text-brand-100">
-            Read about plans and limits →
-          </Link>
-        </div>
+        {billing.invoices.length > 0 ? (
+          <ul className="mt-4 divide-y divide-line/70">
+            {billing.invoices.map((invoice) => (
+              <li key={invoice.id} className="flex items-center justify-between gap-4 py-3">
+                <div>
+                  <p className="text-[12.5px] font-medium tabular-nums text-foreground">
+                    {formatUsd(invoice.amountUsd, { decimals: 2 })}
+                    <span className="ml-2 text-[11px] font-normal uppercase tracking-wide text-subtle">
+                      {invoice.status}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-subtle">
+                    {invoice.createdAt.toISOString().slice(0, 10)}
+                  </p>
+                </div>
+                {invoice.pdfUrl && (
+                  <a
+                    href={invoice.pdfUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11.5px] text-brand-200 hover:text-brand-100"
+                  >
+                    PDF
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-4 rounded-lg border border-dashed border-line px-4 py-8 text-center">
+            <p className="text-[12.5px] text-muted-foreground">No invoices yet.</p>
+            <Link
+              href="/docs"
+              className="mt-1.5 inline-block text-[11.5px] text-brand-200 hover:text-brand-100"
+            >
+              Read about plans and limits →
+            </Link>
+          </div>
+        )}
       </Card>
     </div>
   );

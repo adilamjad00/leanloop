@@ -63,9 +63,31 @@ export function formatTime(date: Date | string) {
 }
 
 export function titleCase(value: string) {
-  return value
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
+  return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+const PLAN_LABELS: Record<string, string> = {
+  free: "Free",
+  early: "Early Adopter",
+  starter: "Starter",
+  pro: "Professional",
+  professional: "Professional",
+  team: "Enterprise",
+  scale: "Enterprise",
+  enterprise: "Enterprise",
+};
+
+/** Legacy workspace plan ids (pro, team, scale) map onto the billing catalog. */
+export function canonicalPlanId(plan: string) {
+  if (plan === "early") return "early";
+  if (plan === "starter") return "starter";
+  if (plan === "pro" || plan === "professional") return "professional";
+  if (plan === "team" || plan === "scale" || plan === "enterprise") return "enterprise";
+  return "free";
+}
+
+export function planLabel(plan: string) {
+  return PLAN_LABELS[plan] ?? titleCase(plan);
 }
 
 export function detectorLabel(id: string) {

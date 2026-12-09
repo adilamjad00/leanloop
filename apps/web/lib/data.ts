@@ -1,16 +1,23 @@
-import { and, asc, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
 import {
   apiKeys,
+  billingInvoices,
+  billingSubscriptions,
+  billingUsage,
+  detectorHits,
   findings,
   getDb,
+  members,
+  organizations,
   projects,
   replayExperiments,
   replayPairs,
   spans,
   traces,
   workspaces,
-  organizations,
 } from "@leanloop/db";
+import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { cache } from "react";
+import { getWorkspaceSession } from "./session";
 
 export type WorkspaceContext = {
   workspaceId: string;
@@ -18,6 +25,7 @@ export type WorkspaceContext = {
   slug: string;
   plan: string;
   spanQuotaMonthly: number;
+  role: string;
 };
 
 export type DayPoint = {
@@ -121,41 +129,26 @@ function pctDelta(current: number, previous: number): number {
 }
 
 /** Resolves the workspace that the dashboard should display. */
-export async function getWorkspaceContext(): Promise<WorkspaceContext | null> {
-  try {
-    const db = getDb();
-    const configured = process.env.DEMO_WORKSPACE_ID;
-
-    const rows = await db
-      .select({
-        workspaceId: workspaces.id,
-        workspaceName: organizations.name,
-        slug: organizations.slug,
-        plan: workspaces.plan,
-        spanQuotaMonthly: workspaces.spanQuotaMonthly,
-        createdAt: workspaces.createdAt,
-      })
-      .from(workspaces)
-      .innerJoin(organizations, eq(workspaces.id, organizations.id))
-      .orderBy(asc(workspaces.createdAt));
-
-    if (rows.length === 0) return null;
-
-    const selected =
-      (configured ? rows.find((row) => row.workspaceId === configured) : undefined) ?? rows[0];
-    if (!selected) return null;
-
-    return {
-      workspaceId: selected.workspaceId,
-      workspaceName: selected.workspaceName,
-      slug: selected.slug,
-      plan: selected.plan,
-      spanQuotaMonthly: selected.spanQuotaMonthly,
-    };
-  } catch {
-    return null;
-  }
-}
+export const getWorkspaceContext = cache(async (): Promise<WorkspaceContext | null> => {
+  const session = await getWorkspaceSession();
+  if (!session) return null;
+  const [workspace] = await getDb()
+    .select({
+      workspaceId: workspaces.id,
+      workspaceName: organizations.name,
+      slug: organizations.slug,
+      plan: workspaces.plan,
+      spanQuotaMonthly: workspaces.spanQuotaMonthly,
+      role: members.role,
+    })
+    .from(members)
+    .innerJoin(workspaces, eq(members.organizationId, workspaces.id))
+    .innerJoin(organizations, eq(workspaces.id, organizations.id))
+    .where(and(eq(members.userId, session.userId), eq(workspaces.id, session.workspaceId)))
+    .orderBy(asc(members.createdAt), asc(workspaces.id))
+    .limit(1);
+  return workspace ?? null;
+});
 
 export async function getOverview(workspaceId: string): Promise<Overview> {
   try {
@@ -212,7 +205,8 @@ export async function getOverview(workspaceId: string): Promise<Overview> {
       at: row.firstSeenAt,
     }));
 
-    const within = (days: number) => all.filter((t) => t.at >= new Date(now.getTime() - days * DAY_MS));
+    const within = (days: number) =>
+      all.filter((t) => t.at >= new Date(now.getTime() - days * DAY_MS));
     const last7 = within(7);
     const prev7 = all.filter((t) => t.at < from7 && t.at >= from14);
 
@@ -333,6 +327,7 @@ export async function getOverview(workspaceId: string): Promise<Overview> {
 }
 
 export type FindingRecord = {
+  sampleTraceIds: string[];
   id: string;
   detectorId: string;
   title: string;
@@ -375,6 +370,7 @@ export async function getFindings(
         lastSeenAt: findings.lastSeenAt,
         explanationMd: findings.explanationMd,
         fixRecipe: findings.fixRecipe,
+        sampleTraceIds: findings.sampleTraceIds,
       })
       .from(findings)
       .where(and(...conditions))
@@ -393,6 +389,7 @@ export async function getFindings(
       lastSeenAt: row.lastSeenAt,
       explanationMd: row.explanationMd,
       fixRecipe: row.fixRecipe,
+      sampleTraceIds: row.sampleTraceIds ?? [],
     }));
   } catch {
     return [];
@@ -423,7 +420,8 @@ export async function getTraces(
 
     if (filters.search) {
       const like = `%${filters.search}%`;
-      conditions.push(or(ilike(traces.traceId, like), ilike(traces.agentName, like))!);
+      const searchCondition = or(ilike(traces.traceId, like), ilike(traces.agentName, like));
+      if (searchCondition) conditions.push(searchCondition);
     }
     if (filters.taskType && filters.taskType !== "all") {
       conditions.push(eq(traces.taskType, filters.taskType));
@@ -487,6 +485,79 @@ export async function getTraceDetail(workspaceId: string, traceId: string) {
       .orderBy(asc(spans.startTime));
 
     return { trace, spans: spanRows };
+  } catch {
+    return null;
+  }
+}
+
+export async function getFindingDetail(workspaceId: string, findingId: string) {
+  try {
+    const db = getDb();
+    const [finding] = await db
+      .select()
+      .from(findings)
+      .where(and(eq(findings.workspaceId, workspaceId), eq(findings.id, findingId)))
+      .limit(1);
+    if (!finding) return null;
+
+    const sampleTraceIds = finding.sampleTraceIds ?? [];
+    const [hits, traceRows] = await Promise.all([
+      db
+        .select()
+        .from(detectorHits)
+        .where(
+          and(
+            eq(detectorHits.projectId, finding.projectId),
+            eq(detectorHits.detectorId, finding.detectorId),
+            eq(detectorHits.fingerprint, finding.fingerprint),
+          ),
+        )
+        .orderBy(desc(detectorHits.createdAt))
+        .limit(10),
+      sampleTraceIds.length
+        ? db
+            .select({
+              traceId: traces.traceId,
+              taskType: traces.taskType,
+              totalCostUsd: traces.totalCostUsd,
+              outcome: traces.outcome,
+              firstSeenAt: traces.firstSeenAt,
+            })
+            .from(traces)
+            .where(
+              and(
+                eq(traces.workspaceId, workspaceId),
+                eq(traces.projectId, finding.projectId),
+                inArray(traces.traceId, sampleTraceIds),
+              ),
+            )
+        : Promise.resolve([]),
+    ]);
+
+    return {
+      finding: {
+        ...finding,
+        wastedCost7dUsd: Number(finding.wastedCost7dUsd ?? 0),
+        estMonthlySavingsUsd: Number(finding.estMonthlySavingsUsd ?? 0),
+        cpstDeltaUsd: finding.cpstDeltaUsd === null ? null : Number(finding.cpstDeltaUsd),
+        verifiedSavingsUsd:
+          finding.verifiedSavingsUsd === null ? null : Number(finding.verifiedSavingsUsd),
+      },
+      hits: hits.map((hit) => ({
+        id: hit.id,
+        traceId: hit.traceId,
+        severity: hit.severity,
+        wastedCostUsd: Number(hit.wastedCostUsd ?? 0),
+        wastedTokens: Number(hit.wastedTokens ?? 0),
+        evidenceSpanIds: hit.evidenceSpanIds ?? [],
+        details: hit.details,
+        createdAt: hit.createdAt,
+      })),
+      traces: traceRows.map((row) => ({
+        ...row,
+        totalCostUsd: Number(row.totalCostUsd ?? 0),
+      })),
+    };
   } catch {
     return null;
   }
@@ -576,10 +647,7 @@ export type UsageSummary = {
   quota: number;
 };
 
-export async function getUsageSummary(
-  workspaceId: string,
-  quota: number,
-): Promise<UsageSummary> {
+export async function getUsageSummary(workspaceId: string, quota: number): Promise<UsageSummary> {
   try {
     const db = getDb();
     const [row] = await db
@@ -593,6 +661,104 @@ export async function getUsageSummary(
     };
   } catch {
     return { spanCount: 0, month: new Date().toISOString().slice(0, 7), quota };
+  }
+}
+
+export type BillingInvoiceRow = {
+  id: string;
+  amountUsd: number;
+  status: string;
+  paidAt: Date | null;
+  createdAt: Date;
+  pdfUrl: string | null;
+};
+
+export type BillingState = {
+  subscription: {
+    planId: string;
+    status: string;
+    currentPeriodEnd: Date | null;
+    cancelAtPeriodEnd: boolean;
+  } | null;
+  invoices: BillingInvoiceRow[];
+  usage: UsageSummary;
+};
+
+/**
+ * Billing data for the dashboard. Usage prefers the metered counter used for
+ * plan enforcement and falls back to spans observed this month for workspaces
+ * whose history predates metering.
+ */
+export async function getBillingState(workspaceId: string, quota: number): Promise<BillingState> {
+  const month = new Date().toISOString().slice(0, 7);
+  const monthStart = new Date(`${month}-01T00:00:00.000Z`);
+  try {
+    const db = getDb();
+    const [subscriptionRows, invoiceRows, meteredRows, observedRows] = await Promise.all([
+      db
+        .select({
+          planId: billingSubscriptions.planId,
+          status: billingSubscriptions.status,
+          currentPeriodEnd: billingSubscriptions.currentPeriodEnd,
+          cancelAtPeriodEnd: billingSubscriptions.cancelAtPeriodEnd,
+        })
+        .from(billingSubscriptions)
+        .where(eq(billingSubscriptions.workspaceId, workspaceId))
+        .orderBy(desc(billingSubscriptions.createdAt))
+        .limit(1),
+      db
+        .select({
+          id: billingInvoices.id,
+          amountUsd: billingInvoices.amountUsd,
+          status: billingInvoices.status,
+          paidAt: billingInvoices.paidAt,
+          createdAt: billingInvoices.createdAt,
+          pdfUrl: billingInvoices.pdfUrl,
+        })
+        .from(billingInvoices)
+        .where(eq(billingInvoices.workspaceId, workspaceId))
+        .orderBy(desc(billingInvoices.createdAt))
+        .limit(12),
+      db
+        .select({ spans: sql<number>`coalesce(sum(${billingUsage.spansIngested}), 0)::int` })
+        .from(billingUsage)
+        .where(and(eq(billingUsage.workspaceId, workspaceId), eq(billingUsage.month, month))),
+      db
+        .select({ spans: sql<number>`count(*)::int` })
+        .from(spans)
+        .where(and(eq(spans.workspaceId, workspaceId), gte(spans.startTime, monthStart))),
+    ]);
+
+    const subscription = subscriptionRows[0];
+    const spanCount = Math.max(
+      Number(meteredRows[0]?.spans ?? 0),
+      Number(observedRows[0]?.spans ?? 0),
+    );
+    return {
+      subscription: subscription
+        ? {
+            planId: subscription.planId,
+            status: subscription.status,
+            currentPeriodEnd: subscription.currentPeriodEnd,
+            cancelAtPeriodEnd: subscription.cancelAtPeriodEnd === "true",
+          }
+        : null,
+      invoices: invoiceRows.map((row) => ({
+        id: row.id,
+        amountUsd: Number(row.amountUsd ?? 0),
+        status: row.status,
+        paidAt: row.paidAt,
+        createdAt: row.createdAt,
+        pdfUrl: row.pdfUrl,
+      })),
+      usage: { spanCount, month, quota },
+    };
+  } catch {
+    return {
+      subscription: null,
+      invoices: [],
+      usage: { spanCount: 0, month, quota },
+    };
   }
 }
 

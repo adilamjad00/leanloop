@@ -42,14 +42,15 @@ export function detect(trace: TraceGraph, config: D5Config = defaultConfig): Det
     if (parentSpans.length < config.minLlmSteps) continue;
 
     // Fit linear regression: step index vs input tokens
-    const points: [number, number][] = parentSpans
-      .map((s, i) => [i, s.inputTokens || 0])
+    const points = parentSpans
+      .map((s, i) => [i, s.inputTokens || 0] as [number, number])
       .filter(([, tokens]) => tokens > 0);
 
     if (points.length < config.minLlmSteps) continue;
 
     const slope = computeSlope(points);
-    const finalInputTokens = points[points.length - 1]?.[1] || 0;
+    const lastPoint = points[points.length - 1];
+    const finalInputTokens = lastPoint ? lastPoint[1] : 0;
 
     if (slope >= config.minSlopeTokens && finalInputTokens > config.maxFinalInputTokens) {
       // Calculate waste
@@ -111,7 +112,9 @@ function estimateWastedTokens(
   let wasted = 0;
 
   for (let i = summarizeAfter; i < points.length; i++) {
-    const [, tokens] = points[i];
+    const point = points[i];
+    if (!point) continue;
+    const [, tokens] = point;
     const excess = tokens - targetTokens;
     if (excess > 0) {
       wasted += excess;

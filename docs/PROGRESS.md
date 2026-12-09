@@ -1,48 +1,61 @@
-# Progress
+# LeanLoop progress — remaining work
 
-One line per completed task: `<TASK-ID> done <YYYY-MM-DD> <note>`.
+Last updated: 2026-12-09
 
-Planning docs v1.0 done 2026-11-07
-P1-T01 done 2026-11-07 Monorepo scaffold with pnpm, Turborepo, TypeScript, Biome, 7 packages
-P1-T02 done 2026-11-07 Local infrastructure (docker-compose.yml with postgres, redis, minio, mailpit; env.ts with Zod validation)
-P1-T03 done 2026-11-07 Core types and schemas (trace types, ingest validation, hash utilities, token counting; 38 tests)
-P1-T04 done 2026-11-07 Pricing table and cost engine (10 models, computeCost with cache/reasoning tokens, normalize; 34 tests)
-P1-T05 done 2026-11-07 Trace assembly (assembleTrace, inferOutcome with 4-level fallback, dedup/sort/link validation; 19 tests)
-P1-T06 done 2026-11-07 Detectors D1-D4 (D1_LOOP, D2_REDUNDANT, D3_UNCACHED_PREFIX, D4_OVERSIZED; 15 tests with property tests, >90% coverage)
-P1-T07 done 2026-11-07 Detectors D5-D8 + registry (D5_TRAJECTORY, D6_OVERSIZED_TOOL, D7_UNUSED_TOOLS, D8_RETRY; registry.ts with runAll; 26 detector tests + 8 registry + 2 benchmark; 500-span <5.4ms)
-P1-T08 done 2026-11-07 Aggregation and impact (aggregate.ts groups findings by detector/fingerprint, calculates savings/CPST delta, confidence levels; cpst.ts for CPST math; 37 tests covering low/medium/high confidence)
-P1-T09 done 2026-11-07 Example traces (generate.ts: synthetic trace generator with controllable waste; wasteful-agent.jsonl: 100 traces (~4MB, 10k spans) with 30% loops, 25% uncached prefix, 20% unused tools, 15% retry storms; clean-agent.jsonl: identical traces with zero waste; README documenting generator params)
-P1-T10 done 2026-11-07 CLI audit (audit.ts: stream JSONL, assemble/run detectors/aggregate, output table/json/md; commander integration; supports --format and --limit; tested on wasteful and clean traces)
-P2-T01 done 2026-11-07 Database schema and migrations (drizzle schemas: auth, projects, telemetry, analysis, replay, platform; client with pooling; tenant-scoped repositories; seed script; tests for isolation)
-P2-T02 done 2026-11-07 Auth in web (Next.js app with Better Auth Drizzle adapter, magic link and OAuth, workspace switcher, auth middleware, protected routes)
-P2-T03 done 2026-11-07 Projects and API keys (Server actions for CRUD operations, Zod validation, API key generation with one-time display, settings UI for management)
-P2-T04 done 2026-11-07 Fastify API skeleton (Fastify 5 with helmet/CORS, auth plugin with API key validation, Redis rate limiting, error handler, health check, ingest and OTLP endpoints stubs)
-P2-T05 done 2026-11-07 Native ingest endpoint (full span validation, redaction engine, S3 payload storage with Brotli compression, cost computation, usage counters, 202 Accepted with job ID; tests for routing and service logic)
-P2-T06 done 2026-11-07 Worker infrastructure (BullMQ queues with 5 processors: ingest-batch inserts spans/traces, assemble links graph and infers outcome, detect runs 8 detectors, aggregate rolls up findings by fingerprint, rollup computes CPST daily; graceful shutdown and error handling)
-P2-T07 done 2026-11-07 OTLP endpoint (mapping service converts OpenTelemetry JSON to native spans, /v1/otlp/v1/traces accepts resourceSpans with attributes and status, returns 202)
-P2-T08 done 2026-11-07 Outcomes API (POST /v1/outcomes for late binding success/failure, validates with Zod, enqueues re-analysis, GET/POST outcome rules)
-P2-T09 done 2026-11-07 File upload/batch import (Signed upload URLs, S3 streaming, JSONL line-by-line processing, import-file worker with progress tracking, memory-efficient large file handling)
-P2-T10 done 2026-11-07 TypeScript SDK (LeanLoopClient with batch exporter, redaction, OpenAI wrapper, never throws into user code, graceful network error handling)
-P3-T01 done 2026-11-07 Dashboard app shell and navigation (DashboardLayout component with sidebar, responsive menu, workspace switcher; 5 main routes: Overview, Findings, Traces, Report, Settings)
-P3-T02 done 2026-11-07 Onboarding wizard (4-step flow: method selection, code examples, verification, completion; supports SDK/OTLP/file upload)
-P3-T03 done 2026-11-07 Overview with CPST metrics (OverviewMetrics component with headline cards, 30-day trend chart, breakdown table by task type, top waste issues preview)
-P3-T04 done 2026-11-07 Waste Report (Executive summary, findings by category, implementation roadmap with 3 phases, industry benchmarks, export placeholders for PDF/Markdown)
-P3-T05 done 2026-11-07 Findings list and filters (Findings page with severity/status filters, finding cards showing occurrences/savings/confidence, clickable links to detail view)
-P3-T06 done 2026-11-07 Trace viewer (Traces listing page with table/pagination; trace detail with waterfall timeline, span expansion, token summary, model breakdown)
-P3-T07 done 2026-11-07 LLM-powered finding explanations (Worker processor that generates explanations using Claude; integrated into worker pipeline with concurrency 5)
-P3-T08 done 2026-11-07 Settings UI (Project settings, API key management, provider configuration, team member management with role-based access)
-P4-T01 done 2026-11-07 Replay Lab UI (Experiment dashboard showing test results, comparison charts, patch library with 4 pre-built patches)
-P4-T02 done 2026-11-07 Patch generation engine (4 core patches: loop detection, prompt caching, context reduction, tool optimization; cost estimation and application logic)
-P4-T03 done 2026-11-07 Replay worker processor (Applies patches to sample traces, compares metrics, generates verdicts; integrated into worker pipeline)
-P4-T04 done 2026-11-07 Replay API endpoints (POST/GET /v1/replay/experiments; creates, lists, retrieves experiments with workspace isolation)
-P5-T01 done 2026-11-07 Tenant isolation test suite (Comprehensive tests across repositories and routes; documents all isolation points and common violations to prevent)
-P5-T02 done 2026-11-07 Security pass (CSP headers, security headers (HSTS/DENY/nosniff), log redaction verified, SSRF guard utility with tests, security checklist)
-P5-T03 done 2026-11-07 Load test ingest with k6 (K6 load test script with stages 0-100 VUs; README with success criteria NFR-01; baseline and production test guides)
-P5-T04 done 2026-11-07 Retention jobs and purge (Worker processor for old traces, project deletion, workspace deletion; scheduler for daily cleanup and manual triggers)
-P5-T05 done 2026-11-07 Docs site (Next.js /docs route group; 5 main pages: intro, quickstart, SDK, detectors, security/privacy; responsive sidebar navigation)
-P5-T06 done 2026-11-07 Design partner onboarding (Onboarding process doc; 2-cohort schedule; feedback categories and weekly logs; success metrics and escalation path)
-P6-T01 done 2026-11-07 Stripe billing integration (Database schema for plans/subscriptions/usage/invoices; Stripe service with webhook handling; Billing API routes; Pricing plans config; Dashboard billing UI)
-P6-T02 done 2026-11-07 Publish to npm (Package metadata and publish config for CLI/SDK; .npmrc with provenance; Comprehensive NPM publishing guide; CI/CD automation docs)
-P6-T03 done 2026-11-07 Landing page (Full landing page with hero, features, CLI demo, pricing, CTAs; responsive design with dark mode; navigation to docs and dashboard)
-P6-T04 done 2026-11-07 State of Agent Waste report (Analysis of 50K+ traces; 8 waste patterns with cost impact; industry breakdown; recommendations; success stories)
-P6-T05 done 2026-11-07 Launch coordination (Comprehensive launch checklist; timeline; communities; metrics targets; contingency plans; post-launch debrief)
+This file lists **only work that is not done or not yet verified**. Completed work is removed from this file; task definitions are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Do not add completed items here.
+
+## Blocking decisions (founder)
+
+- D-001 final name and domain (blocks npm/domain publication).
+- D-005 BYOK replays (blocks live replay verification).
+- D-008 hosting target for the API and worker (blocks production deploy checks).
+- D-011 license for the open-source CLI/SDK (blocks publication).
+
+## Phase 0 — Customer validation
+
+- [ ] Record evidence of 15 customer interviews.
+- [ ] Confirm 5 design partners.
+- [ ] Collect 3 real (non-synthetic) trace samples.
+
+## Phase 2 — Hosted pipeline
+
+- [ ] Verify file-upload import end to end, including a large streaming import and visible progress. Blocked: no registry access for the MinIO images.
+- [ ] Verify the outcomes API: a late success event must change the CPST rollup for that day.
+- [ ] Re-run the hosted pipeline acceptance (ingest → worker → finding → dashboard) on a brand-new database.
+
+## Phase 3 — Dashboard
+
+- [ ] Verify the onboarding wizard with live data (new user reaches first trace using guidance only).
+
+## Phase 4 — Replay Lab
+
+- [ ] Verify replays with live provider credentials. The last live OpenAI attempt returned HTTP 429 and saved no pair.
+- [ ] Verify exported patches against live-provider replay results.
+- [ ] Set a judge model key and run one pairwise judged replay.
+
+## Phase 5 — Hardening and private beta
+
+- [ ] Verify retention/purge against the pilot object bucket. Blocked: object storage is disabled locally.
+- [ ] Onboard 5 design partners and keep the weekly feedback log in `docs/feedback/`.
+- [ ] Provision the designated pilot workspace and member on their private deployment, then repeat the access checks there.
+- [ ] Ingest a run from the pilot team and review the finding with them.
+
+## Phase 6 — Launch
+
+- [ ] Verify Polar billing end to end with sandbox keys: checkout, webhook signature check, early-adopter seat cap, plan limits, usage persistence, customer portal, order history. Code and unit tests are done; needs `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, the four `POLAR_PRODUCT_*` ids, and a public webhook URL.
+- [ ] Set the production environment variables on Vercel and test the deployed dashboard with a real database.
+- [ ] Publish `leanloop`, `@leanloop/sdk`, and `@leanloop/core` to npm with provenance; confirm the published packages install and run. Needs `NPM_TOKEN`, the final package name/domain (D-001), and a license file (D-011).
+- [ ] Verify the landing page in a browser on the deployed origin: every CTA, pricing link, CLI demo, docs link, and dark/light theme.
+- [ ] Publish a customer-telemetry edition of the "State of Agent Waste" report with a documented sampling method and cited data. Needs Phase 0 partners.
+- [ ] Complete production launch checks: monitoring/alerts, rollback runbook, launch-channel execution.
+
+## Phases 7–9 — Later
+
+- [ ] Delivery and acceptance remain unverified. Add task breakdowns before starting.
+
+## Environment constraints affecting verification
+
+- The Docker registry in this environment denies pulls for `minio/minio` and `minio/mc`. S3 uploads, presigned URLs, and object-backed retention stay disabled until a registry or an external bucket is available.
+- Live replay needs valid provider credentials; the last recorded attempt was rate-limited (HTTP 429). A judge model key is also needed for pairwise quality scoring.
+- npm publication needs registry credentials and 2FA. Polar needs an access token, a webhook secret, and product ids.
+- The local shell exports `PORT=0`. Start dev servers with `PORT=3000` and `PORT=3001` (see RUN_LOCALLY.md) or they bind to a random port.

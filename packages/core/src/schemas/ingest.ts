@@ -14,7 +14,7 @@ export type Usage = z.infer<typeof usageSchema>;
 
 const toolCallSchema = z.object({
   name: z.string().min(1),
-  arguments: z.record(z.unknown()).optional(),
+  arguments: z.record(z.string(), z.unknown()).optional(),
 });
 
 const messageSchema = z.object({
@@ -26,7 +26,7 @@ const requestSchema = z.object({
   messages: z.array(messageSchema).optional(),
   messageHashes: z.array(z.string()).optional(),
   tools: z.array(z.unknown()).optional(),
-  params: z.record(z.unknown()).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type Request = z.infer<typeof requestSchema>;
@@ -76,7 +76,7 @@ const baseLlmSpanSchema = z.object({
   toolDefsHash: z.string().optional(),
   toolDefs: z.array(toolDefSchema).optional(),
   messageHashes: z.array(z.string()).optional(),
-  attributes: z.record(z.unknown()).optional().default({}),
+  attributes: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 const baseToolSpanSchema = z.object({
@@ -92,7 +92,7 @@ const baseToolSpanSchema = z.object({
   toolArgsHash: z.string().optional(),
   outputHash: z.string().optional(),
   resultTokens: z.number().nonnegative().optional(),
-  attributes: z.record(z.unknown()).optional().default({}),
+  attributes: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 const baseOtherSpanSchema = z.object({
@@ -107,7 +107,7 @@ const baseOtherSpanSchema = z.object({
   costUsd: z.number().nonnegative().nullable().optional(),
   resultTokens: z.number().nonnegative().optional(),
   outputHash: z.string().optional(),
-  attributes: z.record(z.unknown()).optional().default({}),
+  attributes: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
 const spanSchema = z.discriminatedUnion("kind", [

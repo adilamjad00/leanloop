@@ -38,7 +38,10 @@ export function detect(trace: TraceGraph, config: D3Config = defaultConfig): Det
 
   // Find uncached prefixes per model
   for (const [model, spans] of spansByModel) {
-    if (spans.length < 2 || !spans[0].messageHashes) continue;
+    if (spans.length < 2) continue;
+
+    const baseSpan = spans[0];
+    if (!baseSpan?.messageHashes) continue;
 
     // Find longest common prefix
     const prefixLength = findCommonPrefixLength(spans);
@@ -51,7 +54,9 @@ export function detect(trace: TraceGraph, config: D3Config = defaultConfig): Det
     // Check cache usage on spans after first
     let isCached = false;
     for (let i = 1; i < spans.length; i++) {
-      const cacheReadTokens = spans[i].cacheReadTokens || 0;
+      const span = spans[i];
+      if (!span) continue;
+      const cacheReadTokens = span.cacheReadTokens || 0;
       const threshold = (prefixTokens / 1_000_000) * config.cacheReadThreshold;
       if (cacheReadTokens / 1_000_000 > threshold) {
         isCached = true;
@@ -66,7 +71,7 @@ export function detect(trace: TraceGraph, config: D3Config = defaultConfig): Det
       const wastedCost = (prefixTokens / 1_000_000) * wastedSpans * costDiff;
 
       if (wastedCost >= config.minWasteCostUsd) {
-        const prefixHash = spans[0].messageHashes?.[0]?.substring(0, 3) || "unk";
+        const prefixHash = baseSpan.messageHashes?.[0]?.substring(0, 3) || "unk";
 
         hits.push({
           detectorId: id,
@@ -83,7 +88,7 @@ export function detect(trace: TraceGraph, config: D3Config = defaultConfig): Det
           },
           fixRecipe: {
             type: "enable_prompt_cache",
-            provider: spans[0].provider || "unknown",
+            provider: baseSpan.provider || "unknown",
             prefixMessages: prefixLength,
           },
         });
@@ -95,17 +100,19 @@ export function detect(trace: TraceGraph, config: D3Config = defaultConfig): Det
 }
 
 function findCommonPrefixLength(spans: SpanNode[]): number {
-  if (!spans[0].messageHashes) return 0;
+  const baseSpan = spans[0];
+  if (!baseSpan?.messageHashes) return 0;
 
-  const firstHashes = spans[0].messageHashes;
+  const firstHashes = baseSpan.messageHashes;
   let prefixLength = firstHashes.length;
 
   for (let i = 1; i < spans.length; i++) {
-    if (!spans[i].messageHashes) {
+    const span = spans[i];
+    if (!span?.messageHashes) {
       return 0;
     }
 
-    const hashes = spans[i].messageHashes;
+    const hashes = span.messageHashes;
     let matchLength = 0;
 
     for (let j = 0; j < Math.min(firstHashes.length, hashes.length); j++) {

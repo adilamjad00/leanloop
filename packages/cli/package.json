@@ -31,28 +31,36 @@
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist/cli.js",
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/commands/audit.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
   "publishConfig": {
     "access": "public",
     "provenance": true
   },
   "scripts": {
-    "build": "tsc && chmod +x dist/cli.js",
+    "build": "node build.mjs && tsc --noCheck --emitDeclarationOnly --declarationMap false",
     "lint": "biome check src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest --run --pass-with-no-tests"
+    "pretest": "node build.mjs",
+    "test": "vitest --run --pass-with-no-tests",
+    "audit": "node dist/cli.js audit"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
-    "@types/node": "^22.0.0",
-    "typescript": "5.6.3",
-    "vitest": "^2.1.8"
-  },
-  "dependencies": {
+    "@leanloop/analysis": "workspace:*",
     "@leanloop/core": "workspace:*",
     "@leanloop/detectors": "workspace:*",
-    "@leanloop/analysis": "workspace:*",
+    "@types/node": "^22.0.0",
     "cli-table3": "^0.6.3",
-    "commander": "^12.1.0"
+    "commander": "^12.1.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.6.3",
+    "vitest": "^4.1.12"
   }
 }

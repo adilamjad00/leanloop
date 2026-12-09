@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate, formatNumber } from "@/lib/format";
 import { useMemo, useState } from "react";
 import {
   Area,
@@ -10,7 +11,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatDate, formatNumber } from "@/lib/format";
 
 type Point = {
   date: string;
@@ -50,8 +50,12 @@ function ChartTooltip({
               className="h-1.5 w-1.5 rounded-full"
               style={{ background: item.dataKey === "success" ? "#8A7CF0" : "#33CFFF" }}
             />
-            <span className="text-subtle">{item.dataKey === "success" ? "Completed" : "Failed"}</span>
-            <span className="ml-auto tabular-nums text-foreground">{formatNumber(Number(item.value ?? 0))}</span>
+            <span className="text-subtle">
+              {item.dataKey === "success" ? "Completed" : "Failed"}
+            </span>
+            <span className="ml-auto tabular-nums text-foreground">
+              {formatNumber(Number(item.value ?? 0))}
+            </span>
           </div>
         ))}
       </div>

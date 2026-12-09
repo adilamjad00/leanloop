@@ -92,7 +92,7 @@ Priority: P0 = MVP must, P1 = MVP should, P2 = post-MVP.
 - FR-ALR-01 (P1) Email and Slack webhook alerts on: CPST spike over threshold, new high-impact finding, runaway trace (cost over cap).
 
 ### Billing
-- FR-BIL-01 (P1) Stripe subscriptions for Pro and Team, span metering, usage page.
+- FR-BIL-01 (P1) Polar subscriptions for Pro and Team, span metering, usage page.
 - FR-BIL-02 (P0) Hard plan limits enforced at ingest with 429 and clear error body.
 
 ## 3. Non-functional requirements

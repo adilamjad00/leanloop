@@ -1245,8 +1245,8 @@
           "notNull": true,
           "default": 100000
         },
-        "stripe_customer_id": {
-          "name": "stripe_customer_id",
+        "polar_customer_id": {
+          "name": "polar_customer_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1303,8 +1303,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "stripe_invoice_id": {
-          "name": "stripe_invoice_id",
+        "polar_order_id": {
+          "name": "polar_order_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1371,11 +1371,11 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "billing_invoice_stripe_invoice_id_unique": {
-          "name": "billing_invoice_stripe_invoice_id_unique",
+        "billing_invoice_polar_order_id_unique": {
+          "name": "billing_invoice_polar_order_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "stripe_invoice_id"
+            "polar_order_id"
           ]
         }
       },
@@ -1439,14 +1439,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "stripe_price_id": {
-          "name": "stripe_price_id",
+        "polar_product_id": {
+          "name": "polar_product_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "stripe_metering_id": {
-          "name": "stripe_metering_id",
+        "polar_meter_id": {
+          "name": "polar_meter_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -1470,11 +1470,11 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "billing_plan_stripe_price_id_unique": {
-          "name": "billing_plan_stripe_price_id_unique",
+        "billing_plan_polar_product_id_unique": {
+          "name": "billing_plan_polar_product_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "stripe_price_id"
+            "polar_product_id"
           ]
         }
       },
@@ -1497,14 +1497,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "stripe_customer_id": {
-          "name": "stripe_customer_id",
+        "polar_customer_id": {
+          "name": "polar_customer_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "stripe_subscription_id": {
-          "name": "stripe_subscription_id",
+        "polar_subscription_id": {
+          "name": "polar_subscription_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -1599,18 +1599,18 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "billing_subscription_stripe_customer_id_unique": {
-          "name": "billing_subscription_stripe_customer_id_unique",
+        "billing_subscription_polar_customer_id_unique": {
+          "name": "billing_subscription_polar_customer_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "stripe_customer_id"
+            "polar_customer_id"
           ]
         },
-        "billing_subscription_stripe_subscription_id_unique": {
-          "name": "billing_subscription_stripe_subscription_id_unique",
+        "billing_subscription_polar_subscription_id_unique": {
+          "name": "billing_subscription_polar_subscription_id_unique",
           "nullsNotDistinct": false,
           "columns": [
-            "stripe_subscription_id"
+            "polar_subscription_id"
           ]
         }
       },

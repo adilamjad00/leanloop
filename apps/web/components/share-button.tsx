@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { Check, Share2 } from "lucide-react";
+import { useState } from "react";
 
 export function ShareButton() {
   const [copied, setCopied] = useState(false);

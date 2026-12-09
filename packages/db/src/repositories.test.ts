@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { getDb, closeDb } from "./client";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { closeDb, getDb } from "./client";
 import { createRepos } from "./repositories";
 import * as schema from "./schema";
 
-describe("Tenant-scoped repositories", () => {
+describe.skipIf(!process.env.DATABASE_URL)("Tenant-scoped repositories", () => {
   beforeAll(async () => {
     // Database should be initialized
     const db = getDb();
@@ -64,7 +64,7 @@ describe("Tenant-scoped repositories", () => {
 
     expect(projectsA).toHaveLength(1);
     expect(projectsA[0]).toBeDefined();
-    expect(projectsA[0]?.id).toBe(projectA.id);
+    expect(projectsA[0]?.id).toBe(projectA?.id);
     expect(projectsA[0]?.name).toBe("Project A");
 
     // Workspace B's repos should only see project B
@@ -73,7 +73,7 @@ describe("Tenant-scoped repositories", () => {
 
     expect(projectsB).toHaveLength(1);
     expect(projectsB[0]).toBeDefined();
-    expect(projectsB[0]?.id).toBe(projectB.id);
+    expect(projectsB[0]?.id).toBe(projectB?.id);
     expect(projectsB[0]?.name).toBe("Project B");
   });
 
@@ -106,16 +106,16 @@ describe("Tenant-scoped repositories", () => {
     // Create API key through repos
     const repos = createRepos({ workspaceId });
     const apiKey = await repos.createApiKey({
-      projectId: project.id,
+      projectId: project?.id,
       name: "Test Key",
       prefix: "test",
-      keyHash: "test-hash",
+      keyHash: `test-hash-${crypto.randomUUID()}`,
       scopes: ["ingest"],
     });
 
     expect(apiKey).toBeDefined();
     expect(apiKey?.workspaceId).toBe(workspaceId);
-    expect(apiKey?.projectId).toBe(project.id);
+    expect(apiKey?.projectId).toBe(project?.id);
 
     // Verify listApiKeys only returns keys from this workspace
     const keys = await repos.listApiKeys();
@@ -147,6 +147,7 @@ describe("Tenant-scoped repositories", () => {
         slug: "trace-test-project",
       })
       .returning();
+    if (!project) throw new Error("Project creation failed");
 
     const repos = createRepos({ workspaceId });
 
@@ -160,7 +161,7 @@ describe("Tenant-scoped repositories", () => {
 
     expect(trace).toBeDefined();
     expect(trace?.workspaceId).toBe(workspaceId);
-    expect(trace?.projectId).toBe(project.id);
+    expect(trace?.projectId).toBe(project?.id);
 
     // Retrieve the trace
     if (!trace) throw new Error("Trace creation failed");
@@ -193,6 +194,7 @@ describe("Tenant-scoped repositories", () => {
         slug: "cpst-test-project",
       })
       .returning();
+    if (!project) throw new Error("Project creation failed");
 
     const repos = createRepos({ workspaceId });
 
@@ -207,7 +209,7 @@ describe("Tenant-scoped repositories", () => {
     });
 
     expect(record).toBeDefined();
-    expect(record?.projectId).toBe(project.id);
+    expect(record?.projectId).toBe(project?.id);
     expect(record?.traces).toBe(10);
     expect(record?.successes).toBe(8);
 

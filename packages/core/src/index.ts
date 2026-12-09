@@ -68,6 +68,7 @@ export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normaliz
 export {
   plans,
   getPlan,
+  EARLY_ADOPTER_SEAT_LIMIT,
   calculateMonthlyCost,
   estimateMonthlyBill,
   type BillingPlan,

@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
-import { KeyRound, Loader2, Plus } from "lucide-react";
-import { CopyButton } from "@/components/copy-button";
 import {
-  createApiKeyAction,
-  createProjectAction,
   type KeyActionState,
   type ProjectActionState,
+  createApiKeyAction,
+  createProjectAction,
 } from "@/app/actions/workspace";
+import { CopyButton } from "@/components/copy-button";
+import { KeyRound, Loader2, Plus } from "lucide-react";
+import { useActionState } from "react";
 
 export function ProjectForm() {
   const [state, formAction, pending] = useActionState<ProjectActionState, FormData>(
@@ -34,7 +34,11 @@ export function ProjectForm() {
           aria-label="Project slug"
         />
         <button type="submit" disabled={pending} className="btn-primary">
-          {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          {pending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Plus className="h-3.5 w-3.5" />
+          )}
           Create
         </button>
       </div>
@@ -43,7 +47,7 @@ export function ProjectForm() {
           {state.error}
         </p>
       )}
-      {state && state.ok && (
+      {state?.ok && (
         <p className="rounded-md border border-emerald/30 bg-emerald-soft px-3 py-2 text-[11.5px] text-emerald">
           Created “{state.projectName}”. It now appears in the project list.
         </p>
@@ -89,7 +93,13 @@ export function ApiKeyForm({ projects }: { projects: { id: string; name: string 
         <div className="flex items-center gap-4 text-[11.5px] text-muted-foreground">
           <span className="text-subtle">Scopes</span>
           <label className="flex items-center gap-1.5">
-            <input type="checkbox" name="scopes" value="ingest" defaultChecked className="accent-[#584CB4]" />
+            <input
+              type="checkbox"
+              name="scopes"
+              value="ingest"
+              defaultChecked
+              className="accent-[#584CB4]"
+            />
             ingest
           </label>
           <label className="flex items-center gap-1.5">
@@ -105,7 +115,7 @@ export function ApiKeyForm({ projects }: { projects: { id: string; name: string 
         )}
       </form>
 
-      {state && state.ok && (
+      {state?.ok && (
         <div className="rounded-lg border border-emerald/30 bg-emerald-soft p-3.5">
           <p className="text-[12px] font-medium text-emerald">
             {state.keyName} created — copy it now, it is shown once.

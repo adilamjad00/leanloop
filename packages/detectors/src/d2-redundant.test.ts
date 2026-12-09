@@ -48,8 +48,8 @@ describe("D2_REDUNDANT_TOOL_CALL", () => {
     const hits = detect(trace);
 
     expect(hits).toHaveLength(1);
-    expect(hits[0].detectorId).toBe(id);
-    expect(hits[0].wastedCostUsd).toBeGreaterThan(0);
+    expect(hits[0]?.detectorId).toBe(id);
+    expect(hits[0]?.wastedCostUsd).toBeGreaterThan(0);
   });
 
   it("returns empty array for unique tool calls", () => {

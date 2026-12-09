@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
@@ -81,7 +81,7 @@ async function seed() {
     console.log("━".repeat(50));
     console.log(`Workspace ID: ${workspace.id}`);
     console.log(`Project ID: ${project.id}`);
-    console.log(`API Key (save this, shown only once):`);
+    console.log("API Key (save this, shown only once):");
     console.log(`${keyString}`);
     console.log("━".repeat(50));
     console.log("\n✨ Seed complete!");

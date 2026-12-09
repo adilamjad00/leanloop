@@ -5,30 +5,30 @@
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "tsx src/index.ts",
+    "dev": "tsx --env-file-if-exists=../../.env src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
     "lint": "biome check src",
     "typecheck": "tsc --noEmit",
     "test": "vitest --run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.7.0",
+    "@aws-sdk/client-s3": "^3.500.0",
     "@leanloop/analysis": "workspace:*",
     "@leanloop/core": "workspace:*",
     "@leanloop/db": "workspace:*",
     "@leanloop/detectors": "workspace:*",
+    "@leanloop/replay": "workspace:*",
     "bullmq": "^5.11.0",
-    "drizzle-orm": "0.36.4",
     "pino": "^9.6.0",
-    "redis": "^4.7.0",
-    "zod": "^3.23.8"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
     "@types/node": "^22.0.0",
     "tsx": "^4.17.0",
     "typescript": "5.6.3",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   }
 }

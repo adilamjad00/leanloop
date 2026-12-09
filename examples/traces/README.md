@@ -76,5 +76,6 @@ const traces = fs
 
 Or use the CLI:
 ```bash
-pnpm --filter leanloop exec leanloop audit examples/traces/wasteful-agent.jsonl
+pnpm --filter leanloop build
+node packages/cli/dist/cli.js audit examples/traces/wasteful-agent.jsonl
 ```

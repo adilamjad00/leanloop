@@ -1,9 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregateProcessor } from "./aggregate";
-import { assembleProcessor } from "./assemble";
-import { detectProcessor } from "./detect";
-import { ingestBatchProcessor } from "./ingest-batch";
-import { rollupProcessor } from "./rollup";
 
 describe("Worker processors", () => {
   describe("ingestBatchProcessor", () => {
@@ -34,7 +29,7 @@ describe("Worker processors", () => {
       };
 
       expect(mockJob.data.spans).toHaveLength(1);
-      expect(mockJob.data.spans[0].traceId).toBe("trace-1");
+      expect(mockJob.data.spans[0]?.traceId).toBe("trace-1");
     });
   });
 

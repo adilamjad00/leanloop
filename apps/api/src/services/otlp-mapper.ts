@@ -62,7 +62,7 @@ function statusToString(code: number): string {
 }
 
 function nanoToMs(nanoStr: string): number {
-  return Math.floor(parseInt(nanoStr, 10) / 1_000_000);
+  return Math.floor(Number.parseInt(nanoStr, 10) / 1_000_000);
 }
 
 export function mapOtlpToNative(batch: OtlpBatch): Array<{
@@ -101,9 +101,7 @@ export function mapOtlpToNative(batch: OtlpBatch): Array<{
     // Extract project ID from resource attributes
     let projectId = "unknown";
     if (resourceSpan.resource?.attributes) {
-      const projectAttr = resourceSpan.resource.attributes.find(
-        (a) => a.key === "service.name",
-      );
+      const projectAttr = resourceSpan.resource.attributes.find((a) => a.key === "service.name");
       if (projectAttr?.value?.stringValue) {
         projectId = projectAttr.value.stringValue;
       }
@@ -121,7 +119,7 @@ export function mapOtlpToNative(batch: OtlpBatch): Array<{
           });
         }
 
-        traces.get(key)!.spans.push({
+        traces.get(key)?.spans.push({
           spanId: span.spanId,
           parentSpanId: span.parentSpanId || null,
           kind: kindToString(span.kind || 0),

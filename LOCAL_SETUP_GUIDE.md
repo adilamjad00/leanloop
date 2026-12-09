@@ -90,8 +90,13 @@ BETTER_AUTH_SECRET=your-secret-key-here
 # For LLM features (optional)
 ANTHROPIC_API_KEY=sk-ant-...
 
-# For Stripe (optional)
-STRIPE_SECRET_KEY=sk_test_...
+# For Polar billing (optional)
+POLAR_ACCESS_TOKEN=polar_oat_...
+POLAR_WEBHOOK_SECRET=whsec_...
+POLAR_ENVIRONMENT=sandbox
+POLAR_PRODUCT_EARLY=
+POLAR_PRODUCT_STARTER=
+POLAR_PRODUCT_PROFESSIONAL=
 ```
 
 ## Project Structure

@@ -12,11 +12,9 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url:
-          "data:image/svg+xml," +
-          encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0A0A0B"/><g fill="none" stroke="#F2F2F4" stroke-width="4.2"><path d="M13.6 5 6 16l7.6 11"/><path d="M18.4 5 26 16l-7.6 11"/></g></svg>',
-          ),
+        url: `data:image/svg+xml,${encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0A0A0B"/><g fill="none" stroke="#F2F2F4" stroke-width="4.2"><path d="M13.6 5 6 16l7.6 11"/><path d="M18.4 5 26 16l-7.6 11"/></g></svg>',
+        )}`,
         type: "image/svg+xml",
       },
     ],

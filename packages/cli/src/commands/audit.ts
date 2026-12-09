@@ -1,18 +1,16 @@
-import { createReadStream } from "fs";
-import { createInterface } from "readline";
-import { Command } from "commander";
-// biome-ignore lint/suspicious/noImplicitAnyLet: cli-table3 has no types
+import { createReadStream } from "node:fs";
+import { createInterface } from "node:readline";
 import Table from "cli-table3";
+import { Command } from "commander";
 
-import { aggregateHits, rankFindings } from "@leanloop/analysis";
-import { assembleTrace, inferOutcome } from "@leanloop/analysis";
-import { runAll } from "@leanloop/detectors";
+import { aggregateHits, assembleTrace, inferOutcome, rankFindings } from "@leanloop/analysis";
 import type { DetectorHitWithTimestamp, Finding } from "@leanloop/analysis";
 import type { TraceGraph } from "@leanloop/core";
+import { runAll } from "@leanloop/detectors";
 
 interface AuditOptions {
-  format?: "table" | "json" | "md";
-  limit?: number;
+  format: string;
+  limit: number;
 }
 
 export const auditCommand = new Command("audit")
@@ -20,11 +18,11 @@ export const auditCommand = new Command("audit")
   .argument("<file>", "JSONL trace file to audit")
   .option("-f, --format <format>", "output format: table (default), json, md", "table")
   .option("-l, --limit <number>", "limit findings shown", "10")
-  .action(async (file: string, options: AuditOptions) => {
+  .action(async (file: string, options: { format: string; limit: string }) => {
     try {
       await runAudit(file, {
-        format: (options.format as "table" | "json" | "md") || "table",
-        limit: parseInt(options.limit as string) || 10,
+        format: options.format,
+        limit: Number.parseInt(options.limit, 10) || 10,
       });
     } catch (error) {
       console.error("Audit failed:", error);
@@ -37,14 +35,14 @@ async function runAudit(filePath: string, options: AuditOptions): Promise<void> 
   let traceCount = 0;
   let spanCount = 0;
   let totalCostUsd = 0;
-  let allHits: DetectorHitWithTimestamp[] = [];
+  const allHits: DetectorHitWithTimestamp[] = [];
 
   console.error(`Auditing ${filePath}...`);
 
   // Stream read and process traces
   const rl = createInterface({
     input: createReadStream(filePath),
-    crlfDelay: Infinity,
+    crlfDelay: Number.POSITIVE_INFINITY,
   });
 
   for await (const line of rl) {
@@ -55,6 +53,8 @@ async function runAudit(filePath: string, options: AuditOptions): Promise<void> 
 
       // Assemble trace
       const assembled = assembleTrace({
+        traceId: trace.traceId,
+        projectId: trace.projectId,
         spans: trace.spans,
         taskType: trace.taskType,
       });
@@ -62,7 +62,7 @@ async function runAudit(filePath: string, options: AuditOptions): Promise<void> 
       // Infer outcome
       const outcome = inferOutcome({
         trace: assembled,
-        hits: [],
+        hasErrors: trace.spans.some((span) => span.status === "error"),
       });
 
       assembled.outcome = outcome.outcome;
@@ -88,8 +88,8 @@ async function runAudit(filePath: string, options: AuditOptions): Promise<void> 
       if (traceCount % 50 === 0) {
         console.error(`Processed ${traceCount} traces...`);
       }
-    } catch (e) {
-      console.error(`Error processing line: ${line.substring(0, 100)}...`);
+    } catch {
+      console.error("Skipping an invalid trace in the input file.");
     }
   }
 
@@ -111,7 +111,13 @@ async function runAudit(filePath: string, options: AuditOptions): Promise<void> 
 
 function outputResults(
   findings: Finding[],
-  meta: { traceCount: number; spanCount: number; totalCostUsd: number; elapsed: number; format: string },
+  meta: {
+    traceCount: number;
+    spanCount: number;
+    totalCostUsd: number;
+    elapsed: number;
+    format: string;
+  },
 ): void {
   if (meta.format === "json") {
     console.log(
@@ -161,14 +167,7 @@ function outputResults(
     );
 
     const table = new Table({
-      head: [
-        "Finding",
-        "Severity",
-        "Count",
-        "Est. Monthly Savings",
-        "CPST Delta",
-        "Confidence",
-      ],
+      head: ["Finding", "Severity", "Count", "Est. Monthly Savings", "CPST Delta", "Confidence"],
       wordWrap: true,
       colWidths: [40, 12, 8, 18, 12, 12],
     });

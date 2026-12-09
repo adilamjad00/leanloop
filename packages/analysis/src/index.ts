@@ -23,3 +23,9 @@ export {
   type CpstResult,
   type TraceSummary,
 } from "./cpst";
+
+export {
+  renderWasteReportPdf,
+  type ReportPdfInput,
+  type ReportPdfSection,
+} from "./report-pdf";

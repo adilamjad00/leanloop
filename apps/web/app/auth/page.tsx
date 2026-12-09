@@ -1,9 +1,12 @@
-import Link from "next/link";
-import { ArrowRight, KeyRound, ShieldAlert } from "lucide-react";
 import { Brand } from "@/components/brand";
-import { Badge, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
+import { KeyRound } from "lucide-react";
+import Link from "next/link";
 
-export default function AuthPage() {
+export default async function AuthPage({
+  searchParams,
+}: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-hero-glow" />
@@ -16,33 +19,35 @@ export default function AuthPage() {
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-12">
         <Card className="w-full max-w-md p-7">
-          <div className="flex items-center justify-between">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-elevated text-brand-200">
-              <KeyRound className="h-4.5 w-4.5" />
-            </span>
-            <Badge tone="amber">
-              <ShieldAlert className="h-3 w-3" /> Not configured
-            </Badge>
-          </div>
-
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-brand/30 bg-brand/15 text-brand-200">
+            <KeyRound className="h-4.5 w-4.5" />
+          </span>
           <h1 className="mt-5 font-display text-[2rem] leading-tight text-foreground">
             Sign in to LeanLoop
           </h1>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted-foreground">
-            Authentication is disabled in this local build. The dashboard is open so you can test the
-            product; production requests still require a valid session cookie.
+          <p className="mt-2 text-[12.5px] text-muted-foreground">
+            Enter the one-time code from your workspace administrator.
           </p>
-
-          <div className="mt-5 rounded-lg border border-amber/25 bg-amber-soft p-3.5 text-[11.5px] leading-relaxed text-amber">
-            To enable real sign-in, configure a compatible Better Auth version,{" "}
-            <code className="rounded bg-black/20 px-1">BETTER_AUTH_SECRET</code> and a transactional
-            email provider. See the deployment checklist in the docs.
-          </div>
-
-          <Link href="/dashboard" className="btn-primary mt-5 w-full py-2.5">
-            Continue to the demo workspace
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {error === "invalid" && (
+            <p role="alert" className="mt-4 text-sm text-amber">
+              This code is invalid, expired, or already used. Ask your administrator for a new code.
+            </p>
+          )}
+          <form action="/api/auth/sign-in" method="post" className="mt-5 space-y-4">
+            <label className="block text-sm">
+              Sign-in code
+              <input
+                name="code"
+                type="password"
+                autoComplete="one-time-code"
+                required
+                className="mt-2 block w-full rounded-md border border-line bg-surface px-3 py-2"
+              />
+            </label>
+            <button type="submit" className="btn-primary w-full py-2.5">
+              Sign in
+            </button>
+          </form>
 
           <div className="mt-3 flex items-center justify-center gap-3 text-[11px] text-subtle">
             <Link href="/docs/security" className="hover:text-muted-foreground">

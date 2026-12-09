@@ -7,8 +7,8 @@
  *
  * Usage: pnpm --filter @leanloop/db db:seed:demo
  */
-import { randomUUID } from "crypto";
-import { and, eq, like } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
@@ -19,7 +19,7 @@ const DATABASE_URL = process.env.DATABASE_URL ?? FALLBACK_URL;
 const WORKSPACE = {
   name: "Halcyon Labs",
   slug: "halcyon-labs",
-  plan: "pro",
+  plan: "professional",
 };
 
 type ProjectSeed = {
@@ -80,8 +80,15 @@ function mulberry32(seed: number) {
 
 const rand = mulberry32(20261110);
 
+// Demo spans use short, readable token counts. A realistic agent run costs
+// several dollars, so scale provider cost up to keep CPST and recoverable
+// savings in a believable relationship.
+const COST_SCALE = 8;
+
 function pick<T>(items: T[]): T {
-  return items[Math.floor(rand() * items.length)]!;
+  const item = items[Math.floor(rand() * items.length)];
+  if (item === undefined) throw new Error("Cannot pick from an empty list");
+  return item;
 }
 
 function pickModel() {
@@ -91,7 +98,9 @@ function pickModel() {
     acc += model.weight;
     if (roll <= acc) return model;
   }
-  return MODELS[0]!;
+  const fallback = MODELS[0];
+  if (!fallback) throw new Error("No models configured");
+  return fallback;
 }
 
 function pickTask(project: ProjectSeed) {
@@ -101,7 +110,9 @@ function pickTask(project: ProjectSeed) {
     acc += task.weight;
     if (roll <= acc) return task;
   }
-  return project.tasks[0]!;
+  const fallback = project.tasks[0];
+  if (!fallback) throw new Error("Project has no tasks");
+  return fallback;
 }
 
 function cost(value: number): string {
@@ -134,7 +145,7 @@ async function main() {
       .values({
         id: org.id,
         plan: WORKSPACE.plan,
-        spanQuotaMonthly: 2_000_000,
+        spanQuotaMonthly: 1_000_000,
       })
       .onConflictDoNothing();
 
@@ -170,13 +181,11 @@ async function main() {
 
     const projectBySlug = new Map(projectRows.map((row) => [row.slug, row]));
 
-    // Replace previous demo telemetry for this workspace.
-    await db
-      .delete(schema.spans)
-      .where(and(eq(schema.spans.workspaceId, org.id), like(schema.spans.traceId, "demo-%")));
-    await db
-      .delete(schema.traces)
-      .where(and(eq(schema.traces.workspaceId, org.id), like(schema.traces.traceId, "demo-%")));
+    // Replace previous demo telemetry for this workspace. Delete the whole
+    // demo workspace history (not only `demo-%` ids) so re-running the seed on
+    // a later date cannot leave stale traces outside the 30-day report window.
+    await db.delete(schema.spans).where(eq(schema.spans.workspaceId, org.id));
+    await db.delete(schema.traces).where(eq(schema.traces.workspaceId, org.id));
     await db.delete(schema.findings).where(eq(schema.findings.workspaceId, org.id));
 
     const now = Date.now();
@@ -210,14 +219,13 @@ async function main() {
           (0.65 + rand() * 0.9) *
           (model.name === "gpt-4o" ? 1.35 : 1) *
           (loop ? 3.8 : 1) *
-          (retry ? 1.7 : 1);
+          (retry ? 1.7 : 1) *
+          COST_SCALE;
 
         const outcomeRoll = rand();
         const outcome =
           outcomeRoll < 0.938 ? "success" : outcomeRoll < 0.976 ? "failure" : "unknown";
-        const durationMs = Math.round(
-          (loop ? 92_000 : 8_000) + rand() * (loop ? 100_000 : 46_000),
-        );
+        const durationMs = Math.round((loop ? 92_000 : 8_000) + rand() * (loop ? 100_000 : 46_000));
         const spanCount = loop ? 18 + Math.floor(rand() * 10) : 4 + Math.floor(rand() * 8);
         const traceId = `demo-${day}-${i}`;
 
@@ -284,7 +292,7 @@ async function main() {
             costUsd: cost(costUsd / spanCount),
             costSource: "reported",
             resultTokens: kind === "tool" ? Math.round(200 + rand() * 6_400) : null,
-            attributes: { "demo": true },
+            attributes: { demo: true },
           });
         }
       }
@@ -299,9 +307,10 @@ async function main() {
       await db.insert(schema.spans).values(spanValues.slice(i, i + 500));
     }
 
-    const atlas = projectBySlug.get("atlas-support")!;
-    const scribe = projectBySlug.get("scribe-research")!;
-    const prism = projectBySlug.get("prism-qa")!;
+    const atlas = projectBySlug.get("atlas-support");
+    const scribe = projectBySlug.get("scribe-research");
+    const prism = projectBySlug.get("prism-qa");
+    if (!atlas || !scribe || !prism) throw new Error("Demo projects were not created");
     const today = new Date();
     const hoursAgo = (h: number) => new Date(today.getTime() - h * 3_600_000);
 
@@ -352,7 +361,7 @@ async function main() {
         fixRecipe: {
           summary: "Mark the static prefix as cacheable.",
           steps: [
-            "Add `cache_control: { type: \"ephemeral\" }` to the system block.",
+            'Add `cache_control: { type: "ephemeral" }` to the system block.',
             "Keep tools and system prompt before any dynamic message.",
             "Verify `cache_read_input_tokens` rises after deploy.",
           ],
@@ -423,7 +432,7 @@ async function main() {
         occurrences30d: 41,
         affectedTaskTypes: ["code_review"],
         wastedCost7dUsd: cost(3.12),
-        estMonthlySavingsUsd: cost(12.40),
+        estMonthlySavingsUsd: cost(12.4),
         cpstDeltaUsd: cost(0.0034),
         confidence: "medium",
         impactMethod: "41 traces × 3.4 extra attempts × $0.019 per attempt",
@@ -449,7 +458,7 @@ async function main() {
         occurrences30d: 8,
         affectedTaskTypes: ["test_plan"],
         wastedCost7dUsd: cost(0),
-        estMonthlySavingsUsd: cost(9.10),
+        estMonthlySavingsUsd: cost(9.1),
         cpstDeltaUsd: cost(0.0021),
         confidence: "high",
         impactMethod: "Verified after the 1.8.0 release; loop no longer reproduces",
@@ -459,7 +468,7 @@ async function main() {
         lastSeenAt: hoursAgo(24 * 9),
         fixedAt: hoursAgo(24 * 6),
         verifiedAt: hoursAgo(24 * 4),
-        verifiedSavingsUsd: cost(9.10),
+        verifiedSavingsUsd: cost(9.1),
       },
     ]);
 

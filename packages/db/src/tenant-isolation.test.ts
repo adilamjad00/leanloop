@@ -1,11 +1,12 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { getDb, schema } from "./client";
-import { createRepos } from "./repositories";
+import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { closeDb, getDb, schema } from "./client";
+import { createRepos } from "./repositories";
 
 // Test that data is properly isolated between two workspaces
-describe("Tenant Isolation", () => {
-  const db = getDb();
+describe.skipIf(!process.env.DATABASE_URL)("Tenant Isolation", () => {
+  let db: ReturnType<typeof getDb>;
   let workspace1Id: string;
   let workspace2Id: string;
   let project1Id: string;
@@ -14,13 +15,13 @@ describe("Tenant Isolation", () => {
   let user2Id: string;
 
   beforeEach(async () => {
-    // Clean up and create test data
-    workspace1Id = "550e8400-e29b-41d4-a716-446655440001";
-    workspace2Id = "550e8400-e29b-41d4-a716-446655440002";
-    user1Id = "650e8400-e29b-41d4-a716-446655440001";
-    user2Id = "650e8400-e29b-41d4-a716-446655440002";
-    project1Id = "750e8400-e29b-41d4-a716-446655440001";
-    project2Id = "750e8400-e29b-41d4-a716-446655440002";
+    db = getDb();
+    workspace1Id = randomUUID();
+    workspace2Id = randomUUID();
+    user1Id = randomUUID();
+    user2Id = randomUUID();
+    project1Id = randomUUID();
+    project2Id = randomUUID();
 
     // Create users
     await db
@@ -28,35 +29,22 @@ describe("Tenant Isolation", () => {
       .values([
         {
           id: user1Id,
-          email: "user1@example.com",
+          email: `${user1Id}@example.test`,
           emailVerified: true,
         },
         {
           id: user2Id,
-          email: "user2@example.com",
+          email: `${user2Id}@example.test`,
           emailVerified: true,
         },
       ])
       .onConflictDoNothing();
 
-    // Create workspaces
-    await db
-      .insert(schema.workspaces)
-      .values([
-        {
-          id: workspace1Id,
-          name: "Workspace 1",
-          slug: "ws1",
-          createdBy: user1Id,
-        },
-        {
-          id: workspace2Id,
-          name: "Workspace 2",
-          slug: "ws2",
-          createdBy: user2Id,
-        },
-      ])
-      .onConflictDoNothing();
+    await db.insert(schema.organizations).values([
+      { id: workspace1Id, name: "Workspace 1", slug: workspace1Id },
+      { id: workspace2Id, name: "Workspace 2", slug: workspace2Id },
+    ]);
+    await db.insert(schema.workspaces).values([{ id: workspace1Id }, { id: workspace2Id }]);
 
     // Create projects
     await db
@@ -77,6 +65,15 @@ describe("Tenant Isolation", () => {
       ])
       .onConflictDoNothing();
   });
+
+  afterEach(async () => {
+    for (const id of [workspace1Id, workspace2Id]) {
+      await db.delete(schema.organizations).where(eq(schema.organizations.id, id));
+    }
+    for (const id of [user1Id, user2Id])
+      await db.delete(schema.users).where(eq(schema.users.id, id));
+  });
+  afterAll(closeDb);
 
   describe("Project Isolation", () => {
     it("should not list projects from other workspaces", async () => {
@@ -117,7 +114,7 @@ describe("Tenant Isolation", () => {
         projectId: project1Id,
         name: "Key 1",
         prefix: "ws1",
-        keyHash: "hash1workspace1",
+        keyHash: workspace1Id,
         scopes: ["ingest"],
       });
 
@@ -125,7 +122,7 @@ describe("Tenant Isolation", () => {
         projectId: project2Id,
         name: "Key 2",
         prefix: "ws2",
-        keyHash: "hash2workspace2",
+        keyHash: workspace2Id,
         scopes: ["ingest"],
       });
 
@@ -149,26 +146,26 @@ describe("Tenant Isolation", () => {
 
       // Create traces
       await repos1.createTrace({
+        workspaceId: workspace1Id,
         projectId: project1Id,
         traceId: "trace1",
-        externalId: "ext1",
-        spans: [],
+        externalTaskId: "ext1",
         outcome: "success",
-        spansCount: 0,
-        totalInputTokens: 0,
-        totalOutputTokens: 0,
+        spanCount: 0,
+        inputTokens: 0,
+        outputTokens: 0,
         totalCostUsd: "0.01",
       });
 
       await repos2.createTrace({
+        workspaceId: workspace2Id,
         projectId: project2Id,
         traceId: "trace2",
-        externalId: "ext2",
-        spans: [],
+        externalTaskId: "ext2",
         outcome: "success",
-        spansCount: 0,
-        totalInputTokens: 0,
-        totalOutputTokens: 0,
+        spanCount: 0,
+        inputTokens: 0,
+        outputTokens: 0,
         totalCostUsd: "0.01",
       });
 
@@ -193,14 +190,14 @@ describe("Tenant Isolation", () => {
 
       // Create a trace in workspace2
       await repos2.createTrace({
+        workspaceId: workspace2Id,
         projectId: project2Id,
         traceId: "trace-other",
-        externalId: "ext-other",
-        spans: [],
+        externalTaskId: "ext-other",
         outcome: "success",
-        spansCount: 0,
-        totalInputTokens: 0,
-        totalOutputTokens: 0,
+        spanCount: 0,
+        inputTokens: 0,
+        outputTokens: 0,
         totalCostUsd: "0.01",
       });
 
@@ -218,23 +215,23 @@ describe("Tenant Isolation", () => {
 
       // Create findings
       await repos1.createFinding({
+        workspaceId: workspace1Id,
         projectId: project1Id,
         detectorId: "D1_LOOP",
         fingerprint: "fp1",
         title: "Finding 1",
-        severity: "high",
-        occurrences: 1,
+        occurrences30d: 1,
         estMonthlySavingsUsd: "10",
         status: "open",
       });
 
       await repos2.createFinding({
+        workspaceId: workspace2Id,
         projectId: project2Id,
         detectorId: "D1_LOOP",
         fingerprint: "fp2",
         title: "Finding 2",
-        severity: "high",
-        occurrences: 1,
+        occurrences30d: 1,
         estMonthlySavingsUsd: "10",
         status: "open",
       });
@@ -349,32 +346,26 @@ describe("Tenant Isolation", () => {
 
       // Create outcome events
       await repos1.createOutcomeEvent({
-        workspaceId: workspace1Id,
         projectId: project1Id,
-        externalId: "ext1",
-        externalTraceId: "trace1",
-        externalSpanId: "span1",
+        externalTaskId: "ext1",
+        traceId: "trace1",
         outcome: "success",
-        recordedAt: new Date(),
       });
 
       await repos2.createOutcomeEvent({
-        workspaceId: workspace2Id,
         projectId: project2Id,
-        externalId: "ext2",
-        externalTraceId: "trace2",
-        externalSpanId: "span2",
+        externalTaskId: "ext2",
+        traceId: "trace2",
         outcome: "failure",
-        recordedAt: new Date(),
       });
 
       // Verify via direct database query with workspace filter
       const outcomes1 = await db.query.outcomeEvents.findMany({
-        where: eq(schema.outcomeEvents.workspaceId, workspace1Id),
+        where: eq(schema.outcomeEvents.projectId, project1Id),
       });
 
       const outcomes2 = await db.query.outcomeEvents.findMany({
-        where: eq(schema.outcomeEvents.workspaceId, workspace2Id),
+        where: eq(schema.outcomeEvents.projectId, project2Id),
       });
 
       expect(outcomes1).toHaveLength(1);
@@ -389,11 +380,11 @@ describe("Tenant Isolation", () => {
     it("should prevent workspace1 from querying workspace2 data directly", async () => {
       const repos1 = createRepos({ workspaceId: workspace1Id });
 
-      // Create a project in workspace2
+      const otherProject = randomUUID();
       await db
         .insert(schema.projects)
         .values({
-          id: "attack-project",
+          id: otherProject,
           workspaceId: workspace2Id,
           name: "Attack Target",
           slug: "attack",
@@ -401,7 +392,7 @@ describe("Tenant Isolation", () => {
         .onConflictDoNothing();
 
       // Attempt to access workspace2 project using workspace1 repos
-      const project = await repos1.getProject("attack-project");
+      const project = await repos1.getProject(otherProject);
 
       expect(project).toBeUndefined();
     });
@@ -412,17 +403,18 @@ describe("Tenant Isolation", () => {
 
       // Create finding in workspace2
       const finding = await repos2.createFinding({
+        workspaceId: workspace2Id,
         projectId: project2Id,
         detectorId: "D1_LOOP",
         fingerprint: "secret-finding",
         title: "Secret Finding",
-        severity: "critical",
-        occurrences: 5,
+        occurrences30d: 5,
         estMonthlySavingsUsd: "1000",
         status: "open",
       });
 
       // Try to access from workspace1
+      if (!finding) throw new Error("Could not create test finding");
       const retrieved = await repos1.getFinding(finding.id, project2Id);
 
       expect(retrieved).toBeUndefined();

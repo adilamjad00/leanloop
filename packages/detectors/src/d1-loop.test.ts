@@ -47,7 +47,7 @@ describe("D1_LOOP", () => {
     });
 
     const spans = [
-      createLlmSpan({ spanId: "sp_1", ...baseSpan }),
+      createLlmSpan({ ...baseSpan, spanId: "sp_1" }),
       createLlmSpan({
         spanId: "sp_2",
         inputHash: "shared_hash",
@@ -66,9 +66,9 @@ describe("D1_LOOP", () => {
     const hits = detect(trace);
 
     expect(hits).toHaveLength(1);
-    expect(hits[0].detectorId).toBe(id);
-    expect(hits[0].severity).toBe("medium");
-    expect(hits[0].wastedCostUsd).toBeGreaterThan(0);
+    expect(hits[0]?.detectorId).toBe(id);
+    expect(hits[0]?.severity).toBe("medium");
+    expect(hits[0]?.wastedCostUsd).toBeGreaterThan(0);
   });
 
   it("returns empty array for non-looping trace", () => {

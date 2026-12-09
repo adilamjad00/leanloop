@@ -1,5 +1,36 @@
 # LeanLoop Deployment Guide
 
+## Deploy the dashboard to Vercel
+
+The web dashboard can run on Vercel. The API and the worker need a long-lived host (Fly.io, Railway, Render) plus Postgres and Redis. Vercel hosts only `apps/web`.
+
+1. Push this repository to GitHub.
+2. In Vercel, choose **Add New → Project** and import the repository.
+3. Set **Root Directory** to `apps/web`. Keep the detected framework as Next.js. Leave the install and build commands empty; Vercel installs the pnpm workspace from the repository root.
+4. Add these environment variables for Production and Preview:
+
+```env
+DATABASE_URL=postgresql://...        # managed Postgres, with the migrations applied
+REPLAY_API_URL=https://api.your-domain.com
+BETTER_AUTH_SECRET=<long random value>
+API_KEY_PEPPER=<long random value>
+```
+
+5. Deploy. Then open the deployment URL and check `/` and `/docs`.
+6. Set the API `CORS_ORIGINS` to the Vercel URL, and set the API `WEB_URL` to the same URL.
+7. In Polar, set the webhook endpoint to `https://api.your-domain.com/v1/billing/webhook` and copy the signing secret into `POLAR_WEBHOOK_SECRET`.
+8. Run `pnpm db:migrate` once against the production database.
+9. Sign in with a one-time code and confirm the dashboard shows live data.
+
+If the project is created from the CLI, run it from the repository root:
+
+```bash
+vercel link
+vercel --prod
+```
+
+Then set the root directory to `apps/web` in **Project → Settings → General** before the next deploy.
+
 ## Project Status
 
 ✅ **Phase 1-3 Complete**: 26/26 implementation tasks delivered
@@ -161,6 +192,34 @@ pnpm start --filter leanloop-api
 # 5. Start worker processes (can use multiple workers/different machines)
 pnpm start --filter leanloop-worker
 ```
+
+## Private pilot handoff
+
+Confirm the private dashboard and API URLs, an operator connection to the pilot database, the first member’s email, and the name of the agent project. The dashboard, API, and worker need the same pilot database, and the API and worker need the same Redis instance. Apply migrations and confirm the worker is consuming ingest jobs before provisioning the team.
+
+Create the pilot workspace, its initial owner, and the agent project from a trusted operator session with `DATABASE_URL` set to the pilot database.
+
+```powershell
+pnpm --filter @leanloop/db exec tsx src/provision-pilot.ts "Pilot Team" pilot-team member@example.com "Agent Runs" agent-runs
+pnpm --filter @leanloop/db exec tsx src/issue-sign-in-code.ts member@example.com pilot-team
+```
+
+The provisioning command can be rerun for the same owner and project. Deliver the one-time code privately. After signing in, the owner can create a project-scoped ingest key from Settings.
+
+### Verify deployment access
+
+- [ ] Sign in as the pilot member and as a verifier from a separate workspace, using separate browser sessions.
+- [ ] Confirm each account can see its own trace, finding, and report export.
+- [ ] Confirm a direct link to the other workspace’s trace returns 404 in both directions.
+- [ ] Confirm native ingest and signed upload requests for the other project return 403.
+- [ ] Confirm anonymous requests redirect to sign-in and a used code cannot establish another session.
+
+### Review the first agent run
+
+1. Have the team send one real run to the pilot API with its project-scoped key, or arrange an approved trace export. Use run metadata and hashes where possible. Keep secrets and customer content out of attributes and payload metadata.
+2. Confirm the trace and worker results in the pilot project. If a finding appears, share its evidence link in the agreed review channel.
+3. Review the repeated steps, the estimated cost, and one change the team could try. If no detector fires, report that outcome and agree which run to inspect next.
+4. Record the team’s feedback and the next action in the pilot notes.
 
 ## Testing the Setup
 

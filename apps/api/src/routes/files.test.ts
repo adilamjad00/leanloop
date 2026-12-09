@@ -1,12 +1,32 @@
-import { describe, it, expect, vi, beforeAll } from "vitest";
-import Fastify from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
+import fp from "fastify-plugin";
+import { beforeAll, describe, expect, it } from "vitest";
 import { filesRoute } from "./files";
+
+const projectId = "proj-1";
+const headers = { authorization: "Bearer test-key" };
+
+async function stubAuth(app: FastifyInstance) {
+  app.decorateRequest("projectKey", null);
+  app.addHook("preHandler", async (request) => {
+    if (!request.headers.authorization) return;
+    request.projectKey = {
+      workspaceId: "ws-1",
+      projectId,
+      scopes: ["ingest"],
+      project: { payloadMode: "truncated", redactionRules: [] },
+    };
+  });
+}
+
+const authPluginUnderTest = fp(stubAuth);
 
 describe("Files endpoint", () => {
   let app: ReturnType<typeof Fastify>;
 
   beforeAll(async () => {
     app = Fastify();
+    await app.register(authPluginUnderTest);
     await app.register(filesRoute);
   });
 
@@ -14,9 +34,8 @@ describe("Files endpoint", () => {
     const response = await app.inject({
       method: "POST",
       url: "/v1/files/upload/request",
-      payload: {
-        projectId: "proj-1",
-      },
+      headers,
+      payload: { projectId },
     });
 
     expect(response.statusCode).toBe(200);
@@ -27,25 +46,20 @@ describe("Files endpoint", () => {
   });
 
   it("should complete upload", async () => {
-    // First get upload URL
     const requestResponse = await app.inject({
       method: "POST",
       url: "/v1/files/upload/request",
-      payload: {
-        projectId: "proj-1",
-      },
+      headers,
+      payload: { projectId },
     });
 
     const { uploadId } = requestResponse.json();
 
-    // Complete upload
     const completeResponse = await app.inject({
       method: "POST",
       url: "/v1/files/upload/complete",
-      payload: {
-        uploadId,
-        fileSize: 1024 * 1024, // 1 MB
-      },
+      headers,
+      payload: { uploadId, fileSize: 1024 * 1024 },
     });
 
     expect(completeResponse.statusCode).toBe(202);
@@ -58,31 +72,37 @@ describe("Files endpoint", () => {
     const response = await app.inject({
       method: "POST",
       url: "/v1/files/upload/complete",
-      payload: {
-        uploadId: "not-a-uuid",
-        fileSize: -100,
-      },
+      headers,
+      payload: { uploadId: "not-a-uuid", fileSize: -100 },
     });
 
     expect(response.statusCode).toBe(400);
   });
 
+  it("should reject requests without an ingest key", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/files/upload/request",
+      payload: { projectId },
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
   it("should get upload progress", async () => {
-    // First get upload URL
     const requestResponse = await app.inject({
       method: "POST",
       url: "/v1/files/upload/request",
-      payload: {
-        projectId: "proj-1",
-      },
+      headers,
+      payload: { projectId },
     });
 
     const { uploadId } = requestResponse.json();
 
-    // Get progress
     const progressResponse = await app.inject({
       method: "GET",
       url: `/v1/files/upload/${uploadId}/progress`,
+      headers,
     });
 
     expect(progressResponse.statusCode).toBe(200);
@@ -96,12 +116,11 @@ describe("Files endpoint", () => {
     const requestResponse = await app.inject({
       method: "POST",
       url: "/v1/files/upload/request",
-      payload: {
-        projectId: "proj-1",
-      },
+      headers,
+      payload: { projectId },
     });
 
     const json = requestResponse.json();
-    expect(json.maxFileSize).toBe(200 * 1024 * 1024); // 200 MB
+    expect(json.maxFileSize).toBe(200 * 1024 * 1024);
   });
 });

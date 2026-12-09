@@ -1,5 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { processIngestBatch } from "./ingest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 describe("Ingest service", () => {
   beforeEach(() => {
@@ -37,16 +36,9 @@ describe("Ingest service", () => {
       ],
     };
 
-    // Mock the repositories
-    const mockProject = {
-      id: "project-1",
-      payloadMode: "truncated",
-      redactionRules: [{ type: "regex" as const, pattern: "\\b[\\w.-]+@[\\w.-]+\\.\\w+\\b" }],
-    };
-
     // This test demonstrates the structure; actual test would mock database
     expect(batch.spans).toHaveLength(1);
-    expect(batch.spans[0].model).toBe("claude-3-opus-20240229");
+    expect(batch.spans[0]?.model).toBe("claude-3-opus-20240229");
   });
 
   it("should handle hash_only payload mode", async () => {
@@ -67,8 +59,8 @@ describe("Ingest service", () => {
       ],
     };
 
-    expect(batch.spans[0].output).toBeDefined();
-    expect(batch.spans[0].kind).toBe("tool");
+    expect(batch.spans[0]?.output).toBeDefined();
+    expect(batch.spans[0]?.kind).toBe("tool");
   });
 
   it("should compute costs for LLM spans", async () => {
@@ -94,8 +86,8 @@ describe("Ingest service", () => {
     // = (1000 * 0.03 / 1000) + (500 * 0.06 / 1000)
     // = 0.03 + 0.03 = 0.06
 
-    expect(batch.spans[0].model).toBe("gpt-4");
-    expect(batch.spans[0].inputTokens).toBe(1000);
+    expect(batch.spans[0]?.model).toBe("gpt-4");
+    expect(batch.spans[0]?.inputTokens).toBe(1000);
   });
 
   it("should preserve span hierarchy", async () => {
@@ -124,6 +116,6 @@ describe("Ingest service", () => {
     };
 
     expect(batch.spans).toHaveLength(2);
-    expect(batch.spans[1].parentSpanId).toBe("parent");
+    expect(batch.spans[1]?.parentSpanId).toBe("parent");
   });
 });

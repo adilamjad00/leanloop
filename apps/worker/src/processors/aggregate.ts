@@ -55,8 +55,8 @@ export async function aggregateProcessor(job: Job<AggregateJob>) {
         // Update existing
         await repos.updateFinding(existingFinding.id, projectId, {
           occurrences30d: finding.occurrences,
-          estMonthlySavingsUsd: finding.monthlySavingsEstimate,
-          cpstDeltaUsd: finding.cpstDeltaUsd,
+          estMonthlySavingsUsd: finding.monthlySavingsEstimate.toString(),
+          cpstDeltaUsd: finding.cpstDeltaUsd.toString(),
           confidence: finding.confidence,
           lastSeenAt: new Date(),
         });
@@ -70,10 +70,10 @@ export async function aggregateProcessor(job: Job<AggregateJob>) {
           title: finding.title,
           status: "open",
           occurrences30d: finding.occurrences,
-          estMonthlySavingsUsd: finding.monthlySavingsEstimate,
-          cpstDeltaUsd: finding.cpstDeltaUsd,
+          estMonthlySavingsUsd: finding.monthlySavingsEstimate.toString(),
+          cpstDeltaUsd: finding.cpstDeltaUsd.toString(),
           confidence: finding.confidence,
-          fixRecipe: finding.fixRecipe,
+          fixRecipe: finding.recentHits[0]?.fixRecipe ?? null,
           // biome-ignore lint/suspicious/noExplicitAny: Type comes from analysis layer
           sampleTraceIds: finding.recentHits.slice(0, 5).map((h: any) => h.traceId),
         });

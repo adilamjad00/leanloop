@@ -1,192 +1,56 @@
-import { createRepos } from "@leanloop/db";
-import { getDb, schema } from "@leanloop/db";
-import { and, eq, lt } from "drizzle-orm";
+import {
+  expireProjectTraces,
+  listRetentionProjects,
+  purgeProject,
+  purgeWorkspace,
+} from "@leanloop/db";
 import type { Job } from "bullmq";
+import { deleteProjectObjects, deleteTracePayloads } from "../services/retention-storage";
 
-export interface RetentionJob {
-  workspaceId?: string;
-  projectId?: string;
-  type: "old_traces" | "project_deletion" | "workspace_deletion";
-  retentionDays?: number;
+export type RetentionJob =
+  | { type: "daily_sweep" }
+  | { type: "old_traces"; workspaceId: string; projectId: string; retentionDays?: number }
+  | { type: "project_deletion"; workspaceId: string; projectId: string }
+  | { type: "workspace_deletion"; workspaceId: string };
+
+async function expire(workspaceId: string, projectId: string, days: number) {
+  if (!Number.isInteger(days) || days < 1) throw new Error("Invalid retention period");
+  const cutoff = new Date(Date.now() - days * 86400000);
+  let total = 0;
+  let count: number;
+  do {
+    count = await expireProjectTraces(workspaceId, projectId, cutoff, deleteTracePayloads);
+    total += count;
+  } while (count === 100);
+  return total;
 }
 
-// biome-ignore lint/suspicious/noExplicitAny: Type from database layer
 export async function retentionProcessor(job: Job<RetentionJob>) {
-  const { workspaceId, projectId, type, retentionDays = 90 } = job.data;
-
-  console.log(`[retention] Processing ${type} job`);
-
-  const db = getDb();
-  let deletedCount = 0;
-
-  try {
-    switch (type) {
-      case "old_traces": {
-        if (!projectId || !workspaceId) {
-          throw new Error("projectId and workspaceId required for old_traces");
+  const data = job.data;
+  switch (data.type) {
+    case "daily_sweep": {
+      if (process.env.RETENTION_ENABLED !== "true") return { deletedCount: 0 };
+      let deletedCount = 0;
+      let failed = 0;
+      for (const project of await listRetentionProjects()) {
+        try {
+          deletedCount += await expire(project.workspaceId, project.projectId, 90);
+        } catch {
+          failed++;
         }
-
-        // Calculate cutoff date (90 days ago by default)
-        const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
-
-        // Delete old traces and associated spans
-        const oldTraces = await db
-          .delete(schema.traces)
-          .where(
-            and(
-              eq(schema.traces.projectId, projectId),
-              eq(schema.traces.workspaceId, workspaceId),
-              lt(schema.traces.firstSeenAt, cutoffDate),
-            ),
-          )
-          .returning();
-
-        deletedCount = oldTraces.length;
-
-        // Associated spans will be cascade-deleted via foreign key
-
-        console.log(`[retention] Deleted ${deletedCount} old traces`);
-        break;
       }
-
-      case "project_deletion": {
-        if (!projectId || !workspaceId) {
-          throw new Error("projectId and workspaceId required for project_deletion");
-        }
-
-        const repos = createRepos({ workspaceId });
-
-        // Verify project exists
-        const project = await repos.getProject(projectId);
-        if (!project) {
-          throw new Error(`Project ${projectId} not found`);
-        }
-
-        // Delete all traces, findings, experiments, and other project data
-        // Cascade deletes will handle associated records
-        const deletedTraces = await db
-          .delete(schema.traces)
-          .where(
-            and(
-              eq(schema.traces.projectId, projectId),
-              eq(schema.traces.workspaceId, workspaceId),
-            ),
-          )
-          .returning();
-
-        const deletedFindings = await db
-          .delete(schema.findings)
-          .where(
-            and(
-              eq(schema.findings.projectId, projectId),
-              eq(schema.findings.workspaceId, workspaceId),
-            ),
-          )
-          .returning();
-
-        const deletedExperiments = await db
-          .delete(schema.replayExperiments)
-          .where(
-            and(
-              eq(schema.replayExperiments.projectId, projectId),
-              eq(schema.replayExperiments.workspaceId, workspaceId),
-            ),
-          )
-          .returning();
-
-        // Finally delete the project
-        const deletedProjects = await db
-          .delete(schema.projects)
-          .where(
-            and(
-              eq(schema.projects.id, projectId),
-              eq(schema.projects.workspaceId, workspaceId),
-            ),
-          )
-          .returning();
-
-        deletedCount = deletedTraces.length + deletedFindings.length + deletedProjects.length;
-
-        console.log(
-          `[retention] Deleted project ${projectId}: ${deletedTraces.length} traces, ${deletedFindings.length} findings, ${deletedExperiments.length} experiments`,
-        );
-
-        // TODO: Delete associated S3 objects (payloads, outputs)
-        // TODO: Delete provider credentials
-        // TODO: Delete API keys
-
-        break;
-      }
-
-      case "workspace_deletion": {
-        if (!workspaceId) {
-          throw new Error("workspaceId required for workspace_deletion");
-        }
-
-        // Verify workspace still exists (may be already deleted)
-        const workspace = await db.query.workspaces.findFirst({
-          where: eq(schema.workspaces.id, workspaceId),
-        });
-
-        if (!workspace) {
-          console.log(`[retention] Workspace ${workspaceId} already deleted`);
-          break;
-        }
-
-        // Delete all workspace data (cascade will handle most)
-        const deletedProjects = await db
-          .delete(schema.projects)
-          .where(eq(schema.projects.workspaceId, workspaceId))
-          .returning();
-
-        const deletedApiKeys = await db
-          .delete(schema.apiKeys)
-          .where(eq(schema.apiKeys.workspaceId, workspaceId))
-          .returning();
-
-        const deletedCredentials = await db
-          .delete(schema.providerCredentials)
-          .where(eq(schema.providerCredentials.workspaceId, workspaceId))
-          .returning();
-
-        // Delete workspace itself
-        const deletedWorkspaces = await db
-          .delete(schema.workspaces)
-          .where(eq(schema.workspaces.id, workspaceId))
-          .returning();
-
-        deletedCount =
-          deletedProjects.length +
-          deletedApiKeys.length +
-          deletedCredentials.length +
-          deletedWorkspaces.length;
-
-        console.log(
-          `[retention] Deleted workspace ${workspaceId}: ${deletedProjects.length} projects, ${deletedApiKeys.length} API keys, ${deletedCredentials.length} credentials`,
-        );
-
-        // TODO: Delete all S3 objects for this workspace
-        // TODO: Purge from search indices if using Elasticsearch
-
-        break;
-      }
-
-      default: {
-        throw new Error(`Unknown retention type: ${type}`);
-      }
+      if (failed) throw new Error(`Retention sweep failed for ${failed} project(s)`);
+      return { deletedCount };
     }
-
-    job.updateProgress(100);
-
-    return {
-      type,
-      deletedCount,
-      projectId,
-      workspaceId,
-    };
-  } catch (error) {
-    console.error(`[retention] Error: ${error}`);
-    throw error;
+    case "old_traces":
+      return {
+        deletedCount: await expire(data.workspaceId, data.projectId, data.retentionDays ?? 90),
+      };
+    case "project_deletion":
+      return {
+        deletedCount: await purgeProject(data.workspaceId, data.projectId, deleteProjectObjects),
+      };
+    case "workspace_deletion":
+      return { deletedCount: await purgeWorkspace(data.workspaceId, deleteProjectObjects) };
   }
 }

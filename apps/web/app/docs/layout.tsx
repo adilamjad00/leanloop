@@ -1,6 +1,6 @@
-import Link from "next/link";
-import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { ArrowLeft, BookOpen, ExternalLink } from "lucide-react";
+import Link from "next/link";
 
 const SECTIONS = [
   {
@@ -14,7 +14,8 @@ const SECTIONS = [
     title: "Integration",
     links: [
       { label: "TypeScript SDK", href: "/docs/sdk" },
-      { label: "REST ingestion", href: "/docs/quickstart" },
+      { label: "OpenTelemetry JSON", href: "/docs/otlp" },
+      { label: "Offline CLI", href: "/docs/cli" },
     ],
   },
   {

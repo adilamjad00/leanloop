@@ -1,5 +1,4 @@
 import type { DetectorHit, SpanNode, TraceGraph } from "@leanloop/core";
-import { hashJson } from "@leanloop/core";
 
 export const id = "D1_LOOP";
 export const version = "1.0.0";
@@ -48,16 +47,24 @@ function findLoops(
     const sequence = spans.slice(i, i + config.minRepeats);
 
     // Check if all spans in sequence have identical inputHash and toolCallsRequested
-    const baseHash = sequence[0].inputHash;
-    const baseTools = JSON.stringify(sequence[0].toolCallsRequested || []);
-    const baseResultHash = sequence[0].outputHash;
+    const base = sequence[0];
+    if (!base) continue;
+
+    const baseHash = base.inputHash;
+    const baseTools = JSON.stringify(base.toolCallsRequested || []);
+    const baseResultHash = base.outputHash;
 
     let allMatch = true;
     for (let j = 1; j < sequence.length; j++) {
+      const s = sequence[j];
+      if (!s) {
+        allMatch = false;
+        break;
+      }
       if (
-        sequence[j].inputHash !== baseHash ||
-        JSON.stringify(sequence[j].toolCallsRequested || []) !== baseTools ||
-        sequence[j].outputHash !== baseResultHash
+        s.inputHash !== baseHash ||
+        JSON.stringify(s.toolCallsRequested || []) !== baseTools ||
+        s.outputHash !== baseResultHash
       ) {
         allMatch = false;
         break;
@@ -71,17 +78,19 @@ function findLoops(
       let wastedTokens = 0;
 
       for (let j = 2; j < sequence.length; j++) {
-        wastedCost += sequence[j].costUsd || 0;
-        wastedTokens += (sequence[j].inputTokens || 0) + (sequence[j].outputTokens || 0);
+        const s = sequence[j];
+        if (!s) continue;
+        wastedCost += s.costUsd || 0;
+        wastedTokens += (s.inputTokens || 0) + (s.outputTokens || 0);
       }
 
       if (wastedCost >= config.minWasteCostUsd) {
-        const toolNames = (sequence[0].toolCallsRequested || []).map((t) => t.name).join(",");
+        const toolNames = (base.toolCallsRequested || []).map((t) => t.name).join(",");
         const severity = wastedCost > 0.1 || traceOutcome === "failure" ? "high" : "medium";
 
         hits.push({
           detectorId: id,
-          fingerprint: `${id}|${sequence[0].name}|${toolNames}`,
+          fingerprint: `${id}|${base.name}|${toolNames}`,
           severity,
           wastedCostUsd: wastedCost,
           wastedTokens,
@@ -92,7 +101,7 @@ function findLoops(
           },
           fixRecipe: {
             type: "cap_steps",
-            agentName: sequence[0].name,
+            agentName: base.name,
             maxSteps: i + 2,
           },
         });

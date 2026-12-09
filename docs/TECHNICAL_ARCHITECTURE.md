@@ -54,7 +54,7 @@
 | Lint/format | Biome | Single fast tool |
 | Logging | pino | Structured JSON logs |
 | Errors/APM | Sentry + OpenTelemetry for our own services | Dogfooding traces |
-| Billing (P1) | Stripe Billing with meters | Standard |
+| Billing (P1) | Polar billing with meters | Standard |
 | Email | Resend | Magic links, alerts |
 | Python SDK (Phase 7) | Python 3.10+, httpx, uv | Modern packaging |
 

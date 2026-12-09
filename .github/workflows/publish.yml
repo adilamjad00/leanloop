@@ -1,0 +1,58 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Required for npm provenance (OIDC).
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v2
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build publishable packages
+        run: |
+          pnpm --filter @leanloop/core build
+          pnpm --filter @leanloop/sdk build
+          pnpm --filter leanloop build
+
+      - name: Verify package contents
+        run: |
+          (cd packages/core && npm pack --dry-run)
+          (cd packages/sdk-ts && npm pack --dry-run)
+          (cd packages/cli && npm pack --dry-run)
+
+      - name: Publish @leanloop/core
+        run: pnpm --filter @leanloop/core publish --no-git-checks --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish @leanloop/sdk
+        run: pnpm --filter @leanloop/sdk publish --no-git-checks --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish leanloop CLI
+        run: pnpm --filter leanloop publish --no-git-checks --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

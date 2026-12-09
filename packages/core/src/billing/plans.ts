@@ -1,7 +1,7 @@
-// Billing plans configuration
-// Pulled from Stripe during initialization
+// Billing plans configuration.
+// Product ids for each plan are created in Polar and configured per environment.
 
-export type BillingPlanId = "starter" | "professional" | "enterprise";
+export type BillingPlanId = "early" | "starter" | "professional" | "enterprise";
 
 export interface BillingPlan {
   id: BillingPlanId;
@@ -21,11 +21,35 @@ export interface BillingPlan {
     sso: boolean;
     support: "community" | "email" | "priority";
   };
-  stripePriceId: string;
-  stripeMeteringId?: string;
+  polarProductId: string;
+  polarMeterId?: string;
 }
 
+/** Number of early-adopter seats sold at the discounted price. */
+export const EARLY_ADOPTER_SEAT_LIMIT = 30;
+
 export const plans: Record<BillingPlanId, BillingPlan> = {
+  early: {
+    id: "early",
+    name: "Early Adopter",
+    description: "The first 30 customers pay $15 per month, locked in",
+    priceUsd: 15,
+    billingPeriod: "monthly",
+    spansIncluded: 100_000,
+    costPerExtraSpan: 0.0001,
+    maxTeamMembers: 2,
+    features: {
+      maxProjects: 3,
+      maxApiKeys: 5,
+      dataRetention: 30,
+      replayLab: false,
+      customIntegrations: false,
+      sso: false,
+      support: "community",
+    },
+    polarProductId: "product_early_monthly",
+  },
+
   starter: {
     id: "starter",
     name: "Starter",
@@ -44,7 +68,7 @@ export const plans: Record<BillingPlanId, BillingPlan> = {
       sso: false,
       support: "community",
     },
-    stripePriceId: "price_starter_monthly",
+    polarProductId: "product_starter_monthly",
   },
 
   professional: {
@@ -65,8 +89,8 @@ export const plans: Record<BillingPlanId, BillingPlan> = {
       sso: false,
       support: "email",
     },
-    stripePriceId: "price_professional_monthly",
-    stripeMeteringId: "meter_professional",
+    polarProductId: "product_professional_monthly",
+    polarMeterId: "meter_professional",
   },
 
   enterprise: {
@@ -87,8 +111,8 @@ export const plans: Record<BillingPlanId, BillingPlan> = {
       sso: true,
       support: "priority",
     },
-    stripePriceId: "price_enterprise",
-    stripeMeteringId: "meter_enterprise",
+    polarProductId: "product_enterprise",
+    polarMeterId: "meter_enterprise",
   },
 };
 
@@ -113,7 +137,10 @@ export function calculateMonthlyCost(planId: BillingPlanId, spansUsed: number): 
   return plan.priceUsd + extraCost;
 }
 
-export function estimateMonthlyBill(planId: BillingPlanId, projectedSpans: number): {
+export function estimateMonthlyBill(
+  planId: BillingPlanId,
+  projectedSpans: number,
+): {
   basePlanCost: number;
   overage: number;
   total: number;

@@ -1,127 +1,63 @@
 import http from "k6/http";
-import { check, sleep } from "k6";
-import { randomIntBetween, randomString } from "https://jslib.k6.io/k6-utils/1.4.0/index.js";
+import { check } from "k6";
+import { Counter } from "k6/metrics";
 
-// Test configuration
+const batchSize = Number(__ENV.SPANS_PER_BATCH || 50);
+const rate = Number(__ENV.BATCHES_PER_SECOND || 20);
+const acceptedSpans = new Counter("accepted_spans");
 export const options = {
-  stages: [
-    { duration: "30s", target: 10 }, // Ramp up to 10 VUs
-    { duration: "2m", target: 50 }, // Ramp up to 50 VUs
-    { duration: "2m", target: 100 }, // Ramp up to 100 VUs
-    { duration: "3m", target: 100 }, // Stay at 100 VUs (sustained load)
-    { duration: "30s", target: 0 }, // Ramp down
-  ],
+  scenarios: {
+    native_ingest: {
+      executor: "constant-arrival-rate",
+      rate,
+      timeUnit: "1s",
+      duration: __ENV.DURATION || "30s",
+      preAllocatedVUs: 50,
+      maxVUs: 50,
+    },
+  },
   thresholds: {
-    http_req_duration: ["p(95)<500", "p(99)<1000"], // 95% under 500ms, 99% under 1s
-    http_req_failed: ["rate<0.1"], // Error rate < 10%
+    "http_req_duration{expected_response:true}": ["p(95)<150"],
+    http_req_failed: ["rate<0.01"],
+    checks: ["rate>0.99"],
+    dropped_iterations: ["count==0"],
   },
 };
 
-const API_URL = __ENV.API_URL || "http://localhost:3001";
-const API_KEY = __ENV.API_KEY || "test-key";
-const PROJECT_ID = __ENV.PROJECT_ID || "test-project";
+const url = __ENV.API_URL || "http://127.0.0.1:3001";
+const apiKey = __ENV.API_KEY;
+const projectId = __ENV.PROJECT_ID;
+const runId = __ENV.RUN_ID;
+if (!apiKey || !projectId || !runId || !Number.isInteger(batchSize) || batchSize < 3 || batchSize > 5000) {
+  throw new Error("Set API_KEY, PROJECT_ID, RUN_ID and a batch size between 3 and 5000");
+}
 
-// Generate a realistic trace
-function generateTrace() {
-  const traceId = randomString(16);
-  const spans = [];
-
-  // Root span (agent orchestration)
-  spans.push({
-    spanId: randomString(16),
-    traceId,
-    name: "agent.run",
-    startTime: Date.now(),
-    endTime: Date.now() + randomIntBetween(100, 2000),
-    kind: "internal",
-    status: "success",
-  });
-
-  // LLM call
-  const llmSpanId = randomString(16);
-  spans.push({
-    spanId: llmSpanId,
-    traceId,
-    parentSpanId: spans[0].spanId,
-    name: "llm.anthropic.messages",
-    startTime: Date.now() + 10,
-    endTime: Date.now() + randomIntBetween(500, 1500),
-    kind: "llm",
-    status: "success",
-    model: "claude-3-sonnet",
-    inputTokens: randomIntBetween(100, 2000),
-    outputTokens: randomIntBetween(50, 500),
-    request: {
-      messages: [
-        {
-          role: "user",
-          content: "Analyze this data: " + randomString(500),
-        },
-      ],
-    },
-    response: {
-      content: "Analysis result: " + randomString(200),
-    },
-  });
-
-  // Tool call
-  spans.push({
-    spanId: randomString(16),
-    traceId,
-    parentSpanId: spans[0].spanId,
-    name: "tool.function_call",
-    startTime: Date.now() + 1500,
-    endTime: Date.now() + randomIntBetween(1600, 1900),
-    kind: "tool",
-    status: "success",
-    toolName: "search_documents",
-    input: { query: "test query" },
-    output: { results: randomIntBetween(1, 10) },
-  });
-
-  // Add duplicate span for D2_REDUNDANT detection
-  if (Math.random() < 0.3) {
+export default function () {
+  const traceId = runId + "-" + __VU + "-" + __ITER;
+  const start = Date.now();
+  const spans = [{
+    traceId, spanId: "root", kind: "agent", name: "Load test",
+    startTime: new Date(start).toISOString(),
+    endTime: new Date(start + batchSize * 10 + 10).toISOString(), status: "ok",
+  }];
+  for (let i = 1; i < batchSize; i++) {
     spans.push({
-      spanId: randomString(16),
-      traceId,
-      parentSpanId: spans[0].spanId,
-      name: "tool.function_call",
-      startTime: Date.now() + 1900,
-      endTime: Date.now() + randomIntBetween(1950, 2000),
-      kind: "tool",
-      status: "success",
-      toolName: "search_documents",
-      input: { query: "test query" }, // Same query
-      output: { results: randomIntBetween(1, 10) },
+      traceId, spanId: "tool-" + i, parentSpanId: "root", kind: "tool", name: "load_lookup",
+      startTime: new Date(start + i * 10).toISOString(),
+      endTime: new Date(start + i * 10 + 8).toISOString(), status: "ok",
+      toolArgsHash: "load-query", outputHash: "load-result", costUsd: 0.002,
     });
   }
 
-  return {
-    projectId: PROJECT_ID,
-    spans,
-    outcome: Math.random() < 0.9 ? "success" : "failure",
-  };
-}
-
-export default function ingestLoadTest() {
-  const trace = generateTrace();
-
-  const payload = JSON.stringify(trace);
-
-  const params = {
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${API_KEY}`,
-    },
-  };
-
-  const res = http.post(`${API_URL}/v1/ingest/spans`, payload, params);
-
-  check(res, {
-    "status is 202": (r) => r.status === 202,
-    "has jobId": (r) => r.json("jobId") !== null,
-    "response time < 500ms": (r) => r.timings.duration < 500,
+  const response = http.post(url + "/v1/ingest/spans", JSON.stringify({
+    sdk: { name: "k6", version: "1" }, projectId, environment: "load-test", spans,
+  }), {
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + apiKey },
+    responseCallback: http.expectedStatuses(202),
   });
-
-  sleep(1);
+  const accepted = check(response, {
+    "batch accepted with a job ID and the expected span count": (result) =>
+      result.status === 202 && !!result.json("jobId") && result.json("spanCount") === batchSize,
+  });
+  if (accepted) acceptedSpans.add(batchSize);
 }

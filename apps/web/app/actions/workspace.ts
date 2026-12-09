@@ -1,9 +1,9 @@
 "use server";
 
-import { createHash, randomBytes } from "crypto";
-import { revalidatePath } from "next/cache";
-import { createRepos } from "@leanloop/db";
+import { createHash, randomBytes } from "node:crypto";
 import { getWorkspaceContext } from "@/lib/data";
+import { createRepos } from "@leanloop/db";
+import { revalidatePath } from "next/cache";
 
 const pepper = process.env.API_KEY_PEPPER || "dev-pepper";
 
@@ -31,7 +31,9 @@ export async function createProjectAction(
   formData: FormData,
 ): Promise<ProjectActionState> {
   const workspace = await getWorkspaceContext();
-  if (!workspace) return { ok: false, error: "No workspace is configured." };
+  if (!workspace || !["owner", "admin"].includes(workspace.role)) {
+    return { ok: false, error: "Workspace administrator access is required." };
+  }
 
   const name = String(formData.get("name") ?? "").trim();
   if (name.length < 2) return { ok: false, error: "Project name must be at least 2 characters." };
@@ -59,7 +61,9 @@ export async function createApiKeyAction(
   formData: FormData,
 ): Promise<KeyActionState> {
   const workspace = await getWorkspaceContext();
-  if (!workspace) return { ok: false, error: "No workspace is configured." };
+  if (!workspace || !["owner", "admin"].includes(workspace.role)) {
+    return { ok: false, error: "Workspace administrator access is required." };
+  }
 
   const name = String(formData.get("name") ?? "").trim() || "Default key";
   const projectId = String(formData.get("projectId") ?? "");
@@ -69,10 +73,15 @@ export async function createApiKeyAction(
   try {
     const keyBytes = randomBytes(32);
     const keyString = keyBytes.toString("hex");
-    const keyHash = createHash("sha256").update(keyString + pepper).digest("hex");
+    const keyHash = createHash("sha256")
+      .update(keyString + pepper)
+      .digest("hex");
     const prefix = keyString.slice(0, 12);
 
     const repos = createRepos({ workspaceId: workspace.workspaceId });
+    if (!projectId || !(await repos.getProject(projectId))) {
+      return { ok: false, error: "Select a project in this workspace." };
+    }
     await repos.createApiKey({
       projectId: projectId || undefined,
       name,
@@ -90,7 +99,7 @@ export async function createApiKeyAction(
 
 export async function revokeApiKeyAction(formData: FormData): Promise<void> {
   const workspace = await getWorkspaceContext();
-  if (!workspace) return;
+  if (!workspace || !["owner", "admin"].includes(workspace.role)) return;
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
