@@ -1,58 +1,57 @@
-name: Publish
+name: Publish LeanLoop package
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish (release core, then SDK, then CLI)
+        type: choice
+        required: true
+        options: [core, sdk, cli]
 
 permissions:
   contents: read
-  # Required for npm provenance (OIDC).
-  id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v2
-        with:
-          version: 9
-
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 24
           registry-url: https://registry.npmjs.org
-
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      - name: Build publishable packages
+      - name: Build and pack public packages
         run: |
           pnpm --filter @leanloop/core build
           pnpm --filter @leanloop/sdk build
-          pnpm --filter leanloop build
+          pnpm --filter @leanloop/cli build
+          pnpm --dir packages/core pack --pack-destination "$RUNNER_TEMP"
+          pnpm --dir packages/sdk-ts pack --pack-destination "$RUNNER_TEMP"
+          pnpm --dir packages/cli pack --pack-destination "$RUNNER_TEMP"
 
-      - name: Verify package contents
+      - name: Verify packages in a clean Node install
         run: |
-          (cd packages/core && npm pack --dry-run)
-          (cd packages/sdk-ts && npm pack --dry-run)
-          (cd packages/cli && npm pack --dry-run)
+          mkdir "$RUNNER_TEMP/leanloop-smoke"
+          cd "$RUNNER_TEMP/leanloop-smoke"
+          npm install --ignore-scripts "$RUNNER_TEMP"/leanloop-{core,sdk,cli}-*.tgz
+          test -s node_modules/@leanloop/core/LICENSE
+          test -s node_modules/@leanloop/sdk/LICENSE
+          test -s node_modules/@leanloop/cli/LICENSE
+          test -s node_modules/@leanloop/cli/dist/THIRD_PARTY_NOTICES.txt
+          node --input-type=module -e 'import { LeanLoopClient } from "@leanloop/sdk"; import { normalizeModelId } from "@leanloop/core"; if (typeof LeanLoopClient !== "function" || !normalizeModelId("gpt-4o")) process.exit(1);'
+          ./node_modules/.bin/leanloop audit "$GITHUB_WORKSPACE/examples/traces/wasteful-agent.jsonl"
 
-      - name: Publish @leanloop/core
-        run: pnpm --filter @leanloop/core publish --no-git-checks --access public --provenance
+      - name: Publish the selected package
         env:
+          PACKAGE: ${{ inputs.package }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish @leanloop/sdk
-        run: pnpm --filter @leanloop/sdk publish --no-git-checks --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish leanloop CLI
-        run: pnpm --filter leanloop publish --no-git-checks --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish "$RUNNER_TEMP"/leanloop-"$PACKAGE"-*.tgz --access public --provenance

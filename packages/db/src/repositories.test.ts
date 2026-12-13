@@ -1,3 +1,4 @@
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeDb, getDb } from "./client";
 import { createRepos } from "./repositories";
@@ -225,5 +226,38 @@ describe.skipIf(!process.env.DATABASE_URL)("Tenant-scoped repositories", () => {
     expect(updated).toBeDefined();
     expect(updated?.traces).toBe(15);
     expect(updated?.successes).toBe(12);
+
+    const otherDay = new Date("2025-02-03T08:00:00Z");
+    const traceId = crypto.randomUUID();
+    const externalTaskId = crypto.randomUUID();
+    await repos.createTrace({
+      workspaceId,
+      projectId: project.id,
+      traceId,
+      externalTaskId,
+      firstSeenAt: otherDay,
+      lastSeenAt: otherDay,
+      totalCostUsd: "0.25",
+      outcome: "failure",
+    });
+
+    const otherWorkspace = createRepos({ workspaceId: crypto.randomUUID() });
+    expect(
+      await otherWorkspace.applyOutcomeEvent(project.id, { traceId, outcome: "success" }),
+    ).toBeNull();
+    expect(
+      await repos.applyOutcomeEvent(project.id, { externalTaskId, outcome: "success" }),
+    ).toMatchObject({ eventId: expect.any(String), traceCount: 1 });
+    expect(await repos.getTrace(traceId, project.id)).toMatchObject({
+      outcome: "success",
+      outcomeSource: "event",
+    });
+    const lateRollup = await db.query.cpstDaily.findFirst({
+      where: and(
+        eq(schema.cpstDaily.projectId, project.id),
+        eq(schema.cpstDaily.day, "2025-02-03"),
+      ),
+    });
+    expect(lateRollup).toMatchObject({ successes: 1, failures: 0, cpstUsd: "0.250000" });
   });
 });

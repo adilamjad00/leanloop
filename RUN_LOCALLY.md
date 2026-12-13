@@ -1,8 +1,6 @@
 # Run LeanLoop Locally - Quick Start
 
-## Status: Ready to Launch 🚀
-
-The project is production-ready with all 6 phases complete. Follow these steps to run locally.
+See [LeanLoop progress](docs/PROGRESS.md) for current local verification and production launch work.
 
 ## Setup (One-time)
 
@@ -47,62 +45,56 @@ docker compose -f infra/docker-compose.yml up -d
 
 Verify containers started:
 ```bash
-docker ps  # Should see 5 containers
+docker compose -f infra/docker-compose.yml ps  # PostgreSQL, Redis, and Mailpit should be healthy
 ```
 
 ### 5. Setup Database
-```bash
-pnpm db:migrate    # Run migrations
-pnpm db:seed       # Optional: add demo data
+```powershell
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/leanloop"
+pnpm --filter @leanloop/db db:migrate
+# Optional demo data
+pnpm --filter @leanloop/db db:seed
 ```
 
 ## Running the Application
 
-### Port note
+After installing dependencies and starting Docker, build the shared packages that the apps load from their build outputs.
 
-Some shells export `PORT=0`. Next.js and the API then bind to a random port. Always set both ports:
-
-```bash
-PORT=3000 pnpm --filter leanloop-web dev
-PORT=3001 HOST=127.0.0.1 pnpm --filter leanloop-api dev
+```powershell
+pnpm --filter @leanloop/core build
+pnpm --filter @leanloop/db build
+pnpm --filter @leanloop/ingest build
+pnpm --filter @leanloop/sdk build
 ```
 
-### Option A: Start Everything (Easiest)
-```bash
-PORT=3000 pnpm dev
+Open three PowerShell terminals in the repository root. Start one process in each terminal:
+
+```powershell
+# Dashboard
+$env:PORT = "3000"
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/leanloop"
+$env:REPLAY_API_URL = "http://127.0.0.1:3001"
+$env:API_KEY_PEPPER = node --env-file-if-exists=.env -e 'process.stdout.write(process.env.API_KEY_PEPPER || "dev-pepper")'
+pnpm --filter leanloop-web dev --hostname 127.0.0.1
 ```
 
-This starts:
-- **Web App** on http://localhost:3000
-- **API** on http://localhost:3001
-- **Worker** processes (background)
-
-`PORT` from the parent shell applies to the API too, so pass `PORT=3000` only when starting apps separately.
-
-**Note**: Takes 30-60 seconds for first build. Watch for "ready" messages in the console.
-
-### Option B: Start Services Separately (For Development)
-
-**Terminal 1 - Web + API:**
-```bash
-cd apps/web
-pnpm dev
-# Waits for API to be ready, then starts on http://localhost:3000
+```powershell
+# API
+$env:PORT = "3001"
+$env:HOST = "127.0.0.1"
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/leanloop"
+$env:REDIS_URL = "redis://127.0.0.1:6379"
+pnpm --filter leanloop-api dev
 ```
 
-**Terminal 2 - Worker (New Terminal):**
-```bash
-cd apps/worker
-pnpm dev
-# Processes background jobs (ingest, detection, etc.)
+```powershell
+# Worker
+$env:DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/leanloop"
+$env:REDIS_URL = "redis://127.0.0.1:6379"
+pnpm --filter leanloop-worker dev
 ```
 
-**Terminal 3 - API (New Terminal, if needed):**
-```bash
-cd apps/api
-pnpm dev
-# Runs on http://localhost:3001
-```
+Open http://127.0.0.1:3000 and check http://127.0.0.1:3001/v1/health. Use the same local API key pepper on the dashboard and API.
 
 ## Sign in to a local workspace
 
@@ -120,7 +112,7 @@ Open http://127.0.0.1:3000/auth and enter the code. It expires after 15 minutes 
 ### Via CLI
 ```bash
 # Audit sample traces
-pnpm --filter leanloop build
+pnpm --filter @leanloop/cli build
 node packages/cli/dist/cli.js audit examples/traces/wasteful-agent.jsonl
 ```
 
@@ -139,6 +131,21 @@ Open a GPT-4o span on the Traces page and select **Test replay recipe**. Choose 
 Set `REPLAY_WORKSPACE_ID` to the permitted workspace ID in both the API and worker environments. Set `REPLAY_OPENAI_API_KEY` securely in the worker’s environment for live provider calls. When the dashboard and API run on different hosts, set the web server’s `REPLAY_API_URL` to the API origin. The dashboard signs replay requests with the current workspace session.
 
 For local integration testing, the worker accepts `REPLAY_TEST_ORIGIN` on HTTP loopback (127.0.0.1). It does not send provider credentials to the test endpoint. Test results are labeled in the replay evidence. The worker checks an estimated maximum cost before either request, and a pass requires equivalent completed responses and a lower estimated candidate cost.
+
+## Import your traces from a JSONL file
+
+Set `S3_BUCKET` and the storage credentials on both the API and worker. Use `S3_ENDPOINT` for a custom S3 origin. Use dedicated local or staging storage for testing. The upload and job records are kept in Redis for seven days. Enable Redis persistence where jobs must survive a Redis restart.
+
+1. Open `/onboarding` and choose **File import**. Use a project ingest key and the project ID shown in Settings.
+2. Save one native span JSON object per line in `runs.jsonl`. Include `traceId`, `spanId`, `name`, `kind`, ISO 8601 `startTime` and `endTime`, and `status`. A file can be up to 200 MiB and an individual line up to 2 MiB.
+3. Run the example on the screen. The API checks the uploaded size, then returns a job ID. Watch progress until the worker finishes and open **Traces**.
+4. Check the completed job's `successCount` and `errorCount`. Valid spans on other lines still import when a line contains invalid JSON or an invalid span.
+
+## Set an automatic outcome rule
+
+Use the project's ingest key as the bearer token. Send `POST /v1/outcomes/rules` with an object such as `{"rule":{"type":"contains","value":"checkout completed"},"outcomeOnMatch":"success"}`. A rule matches a span name without regard to case. Add a `taskType` property when the rule should only apply to one task type.
+
+Use `GET /v1/outcomes/rules` to list rules, `PUT /v1/outcomes/rules/{id}` to replace a rule, and `DELETE /v1/outcomes/rules/{id}` to remove it. When several rules match, the newest rule wins. Explicit SDK outcomes and events take precedence. Rule changes apply when a trace is processed.
 
 ## Local Phase 5 retention
 
@@ -293,21 +300,9 @@ LeanLoop Local Environment:
 ## Performance Notes
 
 - **First build**: 30-60 seconds (TypeScript compilation)
-- **Hot reload**: Enabled for web & API (changes reflect ~2-5s)
+- **Hot reload**: Enabled for the dashboard. Restart the API and worker after changing their source.
 - **Worker**: Processes jobs asynchronously
-- **Database**: Migrations run automatically on startup
-
-## Ready to Launch!
-
-This setup is the same as running on a production server. The local environment has:
-- ✅ Full auth system
-- ✅ All 8 detectors
-- ✅ Complete dashboard
-- ✅ Billing system
-- ✅ Worker pipeline
-- ✅ LLM integration (optional)
-
-Start with `pnpm dev` and explore! 🚀
+- **Database**: Run migrations explicitly before starting the apps.
 
 ---
 

@@ -18,14 +18,20 @@ export interface IngestBatchJob {
 }
 
 export async function ingestBatchProcessor(job: Job<IngestBatchJob>) {
-  const { workspaceId, projectId, spans } = job.data;
+  const result = await persistIngestBatch(job.data);
+  await job.updateProgress(100);
+  return result;
+}
+
+export async function persistIngestBatch({ workspaceId, projectId, spans }: IngestBatchJob) {
   const traceId = spans[0]?.traceId;
   if (!traceId || spans.some((span) => span.traceId !== traceId)) {
     throw new Error("An ingest job must contain spans for one trace");
   }
 
   const repos = createRepos({ workspaceId });
-  await repos.ingestTraceBatch(
+  const rules = await repos.listOutcomeRules(projectId);
+  const insertedCount = await repos.ingestTraceBatch(
     projectId,
     traceId,
     spans.map((span) => ({
@@ -75,12 +81,30 @@ export async function ingestBatchProcessor(job: Job<IngestBatchJob>) {
       });
       const hasError = graph.spans.some((span) => span.status === "error");
       const inferred = inferOutcome({ trace: graph, hasErrors: hasError });
-      const explicit = trace.outcomeSource && trace.outcomeSource !== "inferred";
+      const explicit = trace.outcomeSource === "sdk" || trace.outcomeSource === "event";
+      const matched = rules.find(({ rule, taskType }) => {
+        const condition = rule as { type?: unknown; value?: unknown } | null;
+        if (!condition || condition.type !== "contains" || typeof condition.value !== "string") {
+          return false;
+        }
+        const value = condition.value.toLowerCase();
+        return (
+          value !== "" &&
+          (!taskType || taskType === graph.taskType) &&
+          graph.spans.some((span) => span.name.toLowerCase().includes(value))
+        );
+      });
       graph.outcome =
         explicit && (trace.outcome === "success" || trace.outcome === "failure")
           ? trace.outcome
-          : inferred.outcome;
-      graph.outcomeSource = explicit ? (trace.outcomeSource as OutcomeSource) : inferred.source;
+          : matched?.outcomeOnMatch === "success" || matched?.outcomeOnMatch === "failure"
+            ? matched.outcomeOnMatch
+            : inferred.outcome;
+      graph.outcomeSource = explicit
+        ? (trace.outcomeSource as OutcomeSource)
+        : matched
+          ? "rule"
+          : inferred.source;
 
       const config = project.detectorConfig as {
         enabled?: string[];
@@ -162,6 +186,5 @@ export async function ingestBatchProcessor(job: Job<IngestBatchJob>) {
       });
     },
   );
-  await job.updateProgress(100);
-  return { traceId, spanCount: spans.length, findingCount, status: "ingested" };
+  return { traceId, spanCount: spans.length, insertedCount, findingCount, status: "ingested" };
 }

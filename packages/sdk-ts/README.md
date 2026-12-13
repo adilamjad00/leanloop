@@ -38,8 +38,8 @@ import { wrapOpenAI } from "@leanloop/sdk/openai";
 
 ## Links
 
-- Product and docs: <https://leanloop.dev>
-- Repository: <https://github.com/anthropics/leanloop>
+- Product and docs: <https://leanloop7.vercel.app>
+- Repository: <https://github.com/adilamjad00/leanloop>
 
 ## License
 

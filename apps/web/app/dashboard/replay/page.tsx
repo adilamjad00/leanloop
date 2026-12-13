@@ -26,7 +26,11 @@ export default async function ReplayLabPage({
         getProjects(workspace.workspaceId),
       ])
     : [[], []];
-  const canStart = workspace && ["admin", "owner"].includes(workspace.role) && projects.length > 0;
+  const canStart =
+    workspace &&
+    workspace.workspaceId === process.env.REPLAY_WORKSPACE_ID &&
+    ["admin", "owner"].includes(workspace.role) &&
+    projects.length > 0;
 
   const completed = experiments.filter((experiment) => experiment.status === "completed");
   const passed = completed.filter((experiment) => experiment.verdict === "pass");
@@ -44,7 +48,7 @@ export default async function ReplayLabPage({
           <p className="section-label">Observability</p>
           <h1 className="display-lg mt-1.5">Replay lab</h1>
           <p className="mt-1.5 text-[13px] text-muted-foreground">
-            Re-run sampled traces with a candidate fix and measure cost and quality before shipping.
+            Private preview for comparing cost and exact text or JSON output.
           </p>
         </div>
         <Link href="/docs/sdk" className="btn">

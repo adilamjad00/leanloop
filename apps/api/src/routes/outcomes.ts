@@ -1,3 +1,4 @@
+import { createRepos } from "@leanloop/db";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -5,8 +6,17 @@ const outcomeEventSchema = z.object({
   traceId: z.string().optional(),
   externalTaskId: z.string().optional(),
   outcome: z.enum(["success", "failure"]),
-  score: z.number().optional(),
+  score: z.number().min(-9.999).max(9.999).optional(),
   reason: z.string().optional(),
+});
+
+const ruleInput = z.object({
+  taskType: z.string().trim().min(1).max(128).optional(),
+  rule: z.object({
+    type: z.literal("contains"),
+    value: z.string().trim().min(1).max(128),
+  }),
+  outcomeOnMatch: z.enum(["success", "failure"]),
 });
 
 export async function outcomesRoute(app: FastifyInstance) {
@@ -37,10 +47,9 @@ export async function outcomesRoute(app: FastifyInstance) {
       },
     },
     async (request, reply) => {
-      // Get API key from Authorization header
-      const authHeader = request.headers.authorization;
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
-        return reply.code(401).send({ error: "Unauthorized: missing API key" });
+      const key = request.projectKey;
+      if (!key?.projectId || !key.scopes.includes("ingest")) {
+        return reply.code(401).send({ error: "Project ingest key required" });
       }
 
       const body = request.body as Record<string, unknown>;
@@ -55,15 +64,15 @@ export async function outcomesRoute(app: FastifyInstance) {
           });
         }
 
-        // TODO: Get workspaceId and projectId from API key
-        // TODO: Store outcome event
-        // TODO: Fetch trace by traceId or externalTaskId
-        // TODO: Update trace.outcome and trace.outcomeSource
-        // TODO: Mark cpst_daily as dirty to trigger rollup re-run
+        const outcome = await createRepos({ workspaceId: key.workspaceId }).applyOutcomeEvent(
+          key.projectId,
+          { ...validated, score: validated.score?.toFixed(3) },
+        );
+        if (!outcome) return reply.code(404).send({ error: "Trace not found in this project" });
 
         return reply.code(202).send({
           status: "accepted",
-          message: "Outcome recorded, traces will be re-analyzed",
+          ...outcome,
         });
       } catch (error) {
         if (error instanceof z.ZodError) {
@@ -77,18 +86,58 @@ export async function outcomesRoute(app: FastifyInstance) {
     },
   );
 
-  // Outcome rules for automatic outcome detection
-  app.get("/v1/outcomes/rules", async () => {
-    // TODO: Get project's outcome rules
+  app.get("/v1/outcomes/rules", async (request, reply) => {
+    const key = request.projectKey;
+    if (!key?.projectId || !key.scopes.some((scope) => scope === "ingest" || scope === "read")) {
+      return reply.code(403).send({ error: "Project access required" });
+    }
     return {
-      rules: [],
+      rules: await createRepos({ workspaceId: key.workspaceId }).listOutcomeRules(key.projectId),
     };
   });
 
-  app.post("/v1/outcomes/rules", async (_request, reply) => {
-    // TODO: Create outcome rule (webhook, regex, json schema)
-    return reply.code(201).send({
-      ruleId: "rule-1",
+  app.post("/v1/outcomes/rules", async (request, reply) => {
+    const key = request.projectKey;
+    if (!key?.projectId || !key.scopes.includes("ingest")) {
+      return reply.code(403).send({ error: "Project ingest key required" });
+    }
+    const input = ruleInput.safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: "Invalid outcome rule" });
+    const rule = await createRepos({ workspaceId: key.workspaceId }).createOutcomeRule({
+      ...input.data,
+      projectId: key.projectId,
     });
+    return reply.code(201).send(rule);
+  });
+
+  app.put("/v1/outcomes/rules/:id", async (request, reply) => {
+    const key = request.projectKey;
+    if (!key?.projectId || !key.scopes.includes("ingest")) {
+      return reply.code(403).send({ error: "Project ingest key required" });
+    }
+    const params = z.object({ id: z.guid() }).safeParse(request.params);
+    const input = ruleInput.safeParse(request.body);
+    if (!params.success || !input.success)
+      return reply.code(400).send({ error: "Invalid outcome rule" });
+    const rule = await createRepos({ workspaceId: key.workspaceId }).updateOutcomeRule(
+      key.projectId,
+      params.data.id,
+      input.data,
+    );
+    return rule ?? reply.code(404).send({ error: "Rule not found" });
+  });
+
+  app.delete("/v1/outcomes/rules/:id", async (request, reply) => {
+    const key = request.projectKey;
+    if (!key?.projectId || !key.scopes.includes("ingest")) {
+      return reply.code(403).send({ error: "Project ingest key required" });
+    }
+    const input = z.object({ id: z.guid() }).safeParse(request.params);
+    if (!input.success) return reply.code(400).send({ error: "Invalid rule ID" });
+    const deleted = await createRepos({ workspaceId: key.workspaceId }).deleteOutcomeRule(
+      key.projectId,
+      input.data.id,
+    );
+    return deleted ? reply.code(204).send() : reply.code(404).send({ error: "Rule not found" });
   });
 }

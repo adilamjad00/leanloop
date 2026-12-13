@@ -1,263 +1,49 @@
-# NPM Publishing Guide
+# Publish the LeanLoop npm packages
 
-Publishing LeanLoop packages to npm.
+| Package | Purpose | License |
+| --- | --- | --- |
+| `@leanloop/core` | Shared schemas and cost helpers used by the SDK | MIT |
+| `@leanloop/sdk` | TypeScript SDK | MIT |
+| `@leanloop/cli` | Offline auditing with the `leanloop` command | MIT |
 
-## Prerequisites
+The public project is [LeanLoop](https://leanloop7.vercel.app), and the release source is [adilamjad00/leanloop](https://github.com/adilamjad00/leanloop). Package-level licenses cover the three published packages.
 
-1. **NPM Account**: Create account at https://npmjs.com
-2. **Access Token**: Generate at https://npmjs.com/settings/~/tokens
-3. **2FA Enabled**: Recommended for security
-4. **Organization**: `leanloop` organization created
+## Authorize the first release
 
-## Packages to Publish
+1. Sign in to npm, enable 2FA, and create or gain publish access to the `@leanloop` organization.
+2. Review and merge the release changes into the GitHub repository. The release workflow is `.github/workflows/publish.yml`.
+3. For the first release, authorize the workflow with npm. For packages that already exist, configure a GitHub trusted publisher with owner `adilamjad00`, repository `leanloop`, workflow filename `publish.yml`, and permission to publish. For a package that does not yet exist, create a short-lived granular npm publish token limited to the organization scope, with CI publishing enabled. Add it directly as the GitHub Actions repository secret `NPM_TOKEN`.
+4. In GitHub Actions, run **Publish LeanLoop package** for `core`, then `sdk`, then `cli`. Each run verifies all three local archives before publishing the one selected. It requests provenance from the public GitHub repository.
+5. Once all first releases are live, configure trusted publishing for each package. Remove the bootstrap secret and revoke the token once the trusted publisher is confirmed. Later releases use short-lived OIDC credentials.
+6. On npm, verify the published package versions and provenance. Install the registry packages in an empty directory and run a sample before announcing availability.
 
-- `leanloop` - CLI tool
-- `@leanloop/sdk` - TypeScript SDK
-- `@leanloop/core` - Core types and utilities
+- [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/)
+- [npm provenance](https://docs.npmjs.com/generating-provenance-statements/)
 
-## Versioning
+## Verify a local archive before publishing
 
-Follow Semantic Versioning (SemVer):
-- **0.1.0** → Initial release (beta)
-- **0.x.y** → Pre-1.0 (breaking changes allowed)
-- **1.0.0** → Stable release (semver strict)
+From the repository root, run:
 
-## Pre-Publication Checklist
-
-- [ ] All tests passing: `pnpm test`
-- [ ] All types checking: `pnpm typecheck`
-- [ ] All lint passing: `pnpm lint`
-- [ ] README.md up to date
-- [ ] CHANGELOG.md updated with version notes
-- [ ] Version bumped in package.json
-- [ ] No uncommitted changes: `git status`
-
-## Publishing Steps
-
-### 1. Setup
-
-```bash
-# Set NPM token (one-time)
-npm config set //registry.npmjs.org/:_authToken $NPM_TOKEN
-
-# Or for GitHub Actions:
-export NPM_TOKEN=<your-token>
+```powershell
+pnpm install --frozen-lockfile
+pnpm --filter @leanloop/core build
+pnpm --filter @leanloop/sdk build
+pnpm --filter @leanloop/cli build
+$releaseDir = Join-Path $env:TEMP ("leanloop-pack-" + [Guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $releaseDir
+pnpm --dir packages/core pack --pack-destination $releaseDir
+pnpm --dir packages/sdk-ts pack --pack-destination $releaseDir
+pnpm --dir packages/cli pack --pack-destination $releaseDir
 ```
 
-### 2. Build All Packages
+Install those three archives together in an empty directory. Import `@leanloop/sdk` and `@leanloop/core` in Node.js and run the CLI against `examples/traces/wasteful-agent.jsonl`. Check that each archive includes its `LICENSE`.
 
-```bash
-pnpm build
+## Verify after publishing
+
+Run these in a clean directory after all three releases are available on npm:
+
+```powershell
+npm install @leanloop/core @leanloop/sdk @leanloop/cli
+node --input-type=module -e 'import { LeanLoopClient } from "@leanloop/sdk"; console.log(typeof LeanLoopClient)'
+npx @leanloop/cli audit path/to/your-traces.jsonl --format table
 ```
-
-### 3. Publish CLI Tool
-
-```bash
-cd packages/cli
-npm publish
-
-# With confirmation:
-npm publish --dry-run  # Test without publishing
-npm publish            # Actual publish
-```
-
-### 4. Publish SDK
-
-```bash
-cd packages/sdk-ts
-npm publish
-```
-
-### 5. Publish Core
-
-```bash
-cd packages/core
-npm publish
-```
-
-### 6. Verify
-
-```bash
-npm view leanloop
-npm view @leanloop/sdk
-npm view @leanloop/core
-```
-
-## Provenance
-
-Each package includes **provenance attestation** linking to the exact git commit:
-
-```bash
-npm view leanloop provenance
-```
-
-This lets users verify:
-- Which git commit produced the package
-- GitHub Actions workflow that built it
-- Build reproducibility
-
-## Release Checklist (Manual)
-
-1. **Create release branch**
-   ```bash
-   git checkout -b release/v0.1.0
-   ```
-
-2. **Bump versions**
-   ```bash
-   pnpm version --workspaces 0.1.0
-   ```
-
-3. **Update CHANGELOG**
-   ```markdown
-   ## [0.1.0] - 2026-11-08
-   
-   ### Added
-   - Initial release
-   - CLI audit tool
-   - TypeScript SDK
-   - 8 waste detectors
-   
-   ### Features
-   - Multi-tenant support
-   - OTLP integration
-   - Polar billing
-   ```
-
-4. **Commit and tag**
-   ```bash
-   git commit -m "release: v0.1.0"
-   git tag -a v0.1.0 -m "Release v0.1.0"
-   git push origin release/v0.1.0
-   git push origin v0.1.0
-   ```
-
-5. **Create GitHub release**
-   ```bash
-   gh release create v0.1.0 --generate-notes
-   ```
-
-6. **Publish to npm**
-   ```bash
-   pnpm publish --workspaces
-   ```
-
-7. **Merge to main**
-   ```bash
-   git checkout main
-   git pull origin release/v0.1.0
-   git push origin main
-   ```
-
-## CI/CD Publishing (GitHub Actions)
-
-LeanLoop can auto-publish on git tags. Add to `.github/workflows/publish.yml`:
-
-```yaml
-name: Publish to NPM
-
-on:
-  push:
-    tags:
-      - 'v*'
-
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      
-      - uses: pnpm/action-setup@v2
-        with:
-          version: 9
-      
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          registry-url: 'https://registry.npmjs.org'
-          cache: 'pnpm'
-      
-      - run: pnpm install
-      - run: pnpm build
-      - run: pnpm test
-      
-      - run: pnpm publish --workspaces
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-```
-
-## Troubleshooting
-
-### "Package name already exists"
-- Check npm: `npm view <name>`
-- Choose different name or contact npm support
-
-### "Unauthorized"
-- Check token: `npm config get //registry.npmjs.org/:_authToken`
-- Regenerate token and try again
-- Ensure token has "Publish" permission
-
-### "Invalid semver"
-- Fix version in package.json: `"version": "0.1.0"`
-- Must follow: `MAJOR.MINOR.PATCH`
-
-### "Provenance build failed"
-- Ensure git is clean: `git status`
-- Ensure no local changes: `git diff`
-- Tag must match version: tag `v0.1.0` for version `0.1.0`
-
-## Post-Publishing
-
-1. **Verify installation**
-   ```bash
-   npm install -g leanloop
-   leanloop --version
-   ```
-
-2. **Test imports**
-   ```bash
-   npm install @leanloop/sdk
-   node -e "require('@leanloop/sdk')"
-   ```
-
-3. **Update docs**
-   - Update website: leanloop.dev
-   - Update README with install instructions
-   - Tweet/announce release
-
-4. **Monitor**
-   - Check npm page for downloads
-   - Monitor GitHub issues
-   - Respond to user feedback quickly
-
-## Rollback
-
-If a bad version is published:
-
-```bash
-# Unpublish (within 72 hours of publish)
-npm unpublish leanloop@0.1.0
-
-# Or deprecate (keeps history)
-npm deprecate leanloop@0.1.0 "Use 0.2.0 instead"
-
-# Publish fix
-npm publish
-```
-
-## Maintenance
-
-- **Check for security issues**: `npm audit`
-- **Update dependencies**: `npm outdated`
-- **Monitor download stats**: npm dashboard
-- **Release schedule**: Monthly minor versions, hotfix as needed
-
-## Links
-
-- NPM: https://npmjs.com
-- Provenance: https://docs.npmjs.com/provenance
-- Semver: https://semver.org
-- Changelog format: https://keepachangelog.com

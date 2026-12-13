@@ -1,6 +1,6 @@
 # LeanLoop: Product Dossier
 
-> Working name: LeanLoop. Placeholder until the founder approves a final name (see DECISIONS.md, D-001).
+> LeanLoop is the confirmed product name. The current public URL is [leanloop7.vercel.app](https://leanloop7.vercel.app).
 > Status: v1.0, 2026-11-07. Source of truth for product direction. Every other doc in /docs derives from this file.
 
 ---

@@ -2,7 +2,7 @@
 
 ## Deploy the dashboard to Vercel
 
-The web dashboard can run on Vercel. The API and the worker need a long-lived host (Fly.io, Railway, Render) plus Postgres and Redis. Vercel hosts only `apps/web`.
+Vercel hosts `apps/web`. Railway is the chosen host for the long-running API and worker, PostgreSQL, and Redis.
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New → Project** and import the repository.
@@ -22,7 +22,7 @@ API_KEY_PEPPER=<long random value>
 8. Run `pnpm db:migrate` once against the production database.
 9. Sign in with a one-time code and confirm the dashboard shows live data.
 
-Live deployment: https://leanloop-web.vercel.app (Vercel project `leanloop-web`, root directory `apps/web`, production branch `master`).
+The primary public URL is [leanloop7.vercel.app](https://leanloop7.vercel.app). [leanloop-web.vercel.app](https://leanloop-web.vercel.app) is a verified alternate domain on the same Vercel project.
 
 The repository is already linked. To ship a new build from the repository root:
 
@@ -31,6 +31,47 @@ vercel --prod
 ```
 
 The CLI deploys the current working tree. A push to `master` also triggers a build because the project is connected to GitHub.
+
+## Connect a staging Preview and verify a trace
+
+1. **Create the Railway project.** Sign in to [Railway](https://railway.com), select a plan, and create a LeanLoop staging project. Add PostgreSQL and Redis and two GitHub services named `api` and `worker`. Use the same approved staging revision for both and keep their root directories at the repository root.
+2. **Deploy the backend.** Set `RAILWAY_DOCKERFILE_PATH=/infra/Dockerfile.railway` on both services. Wire `DATABASE_URL` and `REDIS_URL` to the Railway PostgreSQL and Redis service references using their private URLs. Set a staging-only `API_KEY_PEPPER` on the API. The API uses the image's default start command and binds to the Railway-assigned port. Set the worker's custom start command to `pnpm --filter leanloop-worker dev` and keep the worker private. Generate an HTTPS domain only for the API and set its healthcheck to `/v1/health`. Use hash-only payloads for the first trace and configure a separate staging bucket before testing imports. [Railway Dockerfile setup](https://docs.railway.com/builds/dockerfiles)
+3. **Migrate and provision the test workspace.** Run `pnpm --filter @leanloop/db db:migrate` once in the Railway API environment, such as in the service's pre-deploy command. For the following operator commands, set `DATABASE_URL` securely to a connection string that is reachable from that shell. Run from the approved checkout, replacing the example owner email. Vercel will also need a reachable connection string for the same database.
+
+   ```powershell
+   pnpm --filter @leanloop/db db:migrate
+   pnpm --filter @leanloop/db exec tsx src/provision-pilot.ts "Staging Verification" staging-verification owner@example.test "Trace Smoke Test" trace-smoke-test
+   pnpm --filter @leanloop/db exec tsx src/issue-sign-in-code.ts owner@example.test staging-verification
+   ```
+
+4. **Connect the Vercel Preview.** In the [LeanLoop Vercel project](https://vercel.com/adils-projects-039c0548/leanloop-web), set `DATABASE_URL`, `REPLAY_API_URL` (the staging API HTTPS origin), and `API_KEY_PEPPER` for the staging branch under Preview. Match the API's pepper. Deploy that branch to a protected Preview. Set `WEB_URL` and `CORS_ORIGINS` on the staging API to the exact Preview origin. Confirm `/v1/health` responds and that the worker reports its queues started.
+5. **Send a synthetic trace.** Sign in on the Preview with the one-time code and generate an ingest key for **Trace Smoke Test** in Settings. Copy that project's ID. Set `LEANLOOP_STAGING_API`, `LEANLOOP_STAGING_KEY`, and `LEANLOOP_STAGING_PROJECT` in your shell, then run the smoke check.
+
+   ```powershell
+   $traceId = "staging-" + [Guid]::NewGuid().ToString("N")
+   $now = [DateTime]::UtcNow.ToString("o")
+   $body = @{
+     projectId = $env:LEANLOOP_STAGING_PROJECT
+     sdk = @{ name = "staging-smoke"; version = "1.0" }
+     environment = "staging"
+     spans = @(@{
+       traceId = $traceId; spanId = "root"; kind = "agent"; name = "staging.smoke"
+       startTime = $now; endTime = $now; status = "ok"
+     })
+   } | ConvertTo-Json -Depth 5
+   $request = @{
+     Method = "Post"
+     Uri = "$($env:LEANLOOP_STAGING_API)/v1/ingest/spans"
+     Headers = @{ Authorization = "Bearer $($env:LEANLOOP_STAGING_KEY)" }
+     ContentType = "application/json"
+     Body = $body
+   }
+   Invoke-RestMethod @request
+   Write-Output $traceId
+   ```
+
+6. **Verify in the browser.** Open **Traces**, find the exact ID printed by the command, and confirm the `staging.smoke` span appears. Record the Preview URL and trace ID in the progress tracker, then revoke the temporary key.
+
 
 ## Project Status
 

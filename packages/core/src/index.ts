@@ -9,7 +9,7 @@ export {
   loadWorkerEnv,
   loadCliEnv,
   type Environment,
-} from "./env";
+} from "./env.js";
 
 // Types
 export type {
@@ -22,7 +22,7 @@ export type {
   TraceGraph,
   DetectorHit,
   FixRecipe,
-} from "./types/trace";
+} from "./types/trace.js";
 
 // Schemas
 export {
@@ -33,7 +33,7 @@ export {
   type Request,
   type Response,
   type SdkInfo,
-} from "./schemas/ingest";
+} from "./schemas/ingest.js";
 
 // Hash utilities
 export {
@@ -45,7 +45,7 @@ export {
   dropVolatileFields,
   hashMessages,
   type NormalizedMessageForHash,
-} from "./hash";
+} from "./hash.js";
 
 // Token counting
 export {
@@ -53,7 +53,7 @@ export {
   countTokens,
   countTokensWithTiktoken,
   countToolDefTokens,
-} from "./tokens";
+} from "./tokens.js";
 
 // Pricing
 export {
@@ -61,8 +61,8 @@ export {
   batchComputeCosts,
   sumCosts,
   type CostResult,
-} from "./pricing/cost";
-export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize";
+} from "./pricing/cost.js";
+export { normalizeModelId, getModelInfo, getAllModels } from "./pricing/normalize.js";
 
 // Billing
 export {
@@ -73,7 +73,7 @@ export {
   estimateMonthlyBill,
   type BillingPlan,
   type BillingPlanId,
-} from "./billing/plans";
+} from "./billing/plans.js";
 
 // Redaction
 export {
@@ -81,4 +81,4 @@ export {
   redactObject,
   getDefaultRedactionRules,
   type RedactionRule,
-} from "./redaction";
+} from "./redaction.js";

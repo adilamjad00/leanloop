@@ -679,6 +679,114 @@ export function createRepos(ctx: RepositoryContext) {
       return event;
     },
 
+    async applyOutcomeEvent(
+      projectId: string,
+      data: Pick<
+        typeof schema.outcomeEvents.$inferInsert,
+        "traceId" | "externalTaskId" | "outcome" | "score" | "reason"
+      >,
+    ) {
+      if (!data.traceId && !data.externalTaskId) throw new Error("Outcome target is required");
+      return db.transaction(async (tx) => {
+        const [project] = await tx
+          .select({ id: schema.projects.id })
+          .from(schema.projects)
+          .where(
+            and(eq(schema.projects.id, projectId), eq(schema.projects.workspaceId, workspaceId)),
+          )
+          .for("no key update");
+        if (!project) return null;
+
+        const traces = await tx
+          .update(schema.traces)
+          .set({ outcome: data.outcome, outcomeSource: "event", outcomeScore: data.score ?? null })
+          .where(
+            and(
+              eq(schema.traces.projectId, projectId),
+              eq(schema.traces.workspaceId, workspaceId),
+              data.traceId ? eq(schema.traces.traceId, data.traceId) : undefined,
+              data.externalTaskId
+                ? eq(schema.traces.externalTaskId, data.externalTaskId)
+                : undefined,
+            ),
+          )
+          .returning({ firstSeenAt: schema.traces.firstSeenAt });
+        if (!traces.length) return null;
+
+        const [event] = await tx
+          .insert(schema.outcomeEvents)
+          .values({ ...data, projectId, appliedAt: new Date() })
+          .returning({ id: schema.outcomeEvents.id });
+        for (const day of new Set(
+          traces.map((trace) => trace.firstSeenAt.toISOString().slice(0, 10)),
+        )) {
+          await tx.execute(sql`
+            insert into cpst_daily (
+              project_id, day, task_type, model, traces, successes, failures, unknown,
+              total_cost_usd, success_cost_usd, cpst_usd, dirty
+            )
+            select project_id, ${day}::date, coalesce(task_type, ''), coalesce(models[1], ''),
+              count(*), count(*) filter (where outcome = 'success'),
+              count(*) filter (where outcome = 'failure'),
+              count(*) filter (where outcome is null or outcome not in ('success', 'failure')),
+              sum(total_cost_usd), coalesce(sum(total_cost_usd) filter (where outcome = 'success'), 0),
+              avg(total_cost_usd) filter (where outcome = 'success'), 0
+            from trace
+            where project_id = ${projectId} and workspace_id = ${workspaceId}
+              and first_seen_at >= ${day}::date and first_seen_at < ${day}::date + 1
+            group by project_id, coalesce(task_type, ''), coalesce(models[1], '')
+            on conflict (project_id, day, task_type, model) do update set
+              traces = excluded.traces, successes = excluded.successes,
+              failures = excluded.failures, unknown = excluded.unknown,
+              total_cost_usd = excluded.total_cost_usd, success_cost_usd = excluded.success_cost_usd,
+              cpst_usd = excluded.cpst_usd, dirty = 0
+          `);
+        }
+        return { eventId: event?.id, traceCount: traces.length };
+      });
+    },
+
+    async listOutcomeRules(projectId: string) {
+      await requireProject(projectId);
+      return db.query.outcomeRules.findMany({
+        where: eq(schema.outcomeRules.projectId, projectId),
+        orderBy: [desc(schema.outcomeRules.createdAt), desc(schema.outcomeRules.id)],
+      });
+    },
+
+    async createOutcomeRule(data: typeof schema.outcomeRules.$inferInsert) {
+      await requireProject(data.projectId);
+      const [rule] = await db.insert(schema.outcomeRules).values(data).returning();
+      return rule;
+    },
+
+    async updateOutcomeRule(
+      projectId: string,
+      ruleId: string,
+      data: Pick<typeof schema.outcomeRules.$inferInsert, "taskType" | "rule" | "outcomeOnMatch">,
+    ) {
+      await requireProject(projectId);
+      const [rule] = await db
+        .update(schema.outcomeRules)
+        .set({ ...data, taskType: data.taskType ?? null, updatedAt: new Date() })
+        .where(
+          and(eq(schema.outcomeRules.projectId, projectId), eq(schema.outcomeRules.id, ruleId)),
+        )
+        .returning();
+      return rule;
+    },
+
+    async deleteOutcomeRule(projectId: string, ruleId: string) {
+      await requireProject(projectId);
+      const [rule] = await db
+        .delete(schema.outcomeRules)
+        .where(
+          and(eq(schema.outcomeRules.projectId, projectId), eq(schema.outcomeRules.id, ruleId)),
+        )
+        .returning({ id: schema.outcomeRules.id });
+      return rule;
+    },
+
     // Replay Experiments
     async createReplayExperiment(
       data: Omit<typeof schema.replayExperiments.$inferInsert, "workspaceId">,

@@ -141,7 +141,7 @@ Late outcome events update `traces.outcome` and mark affected day rollups dirty.
 - staging: auto-deploy from `main`.
 - production: tagged releases.
 
-Recommended hosting (DECISIONS D-008, pending founder approval): web on Vercel, api and worker as containers on Fly.io or Railway, Postgres on Neon or managed RDS, Redis on Railway or Upstash (BullMQ compatible plan), R2 for objects.
+Launch hosting (D-008): Vercel hosts the dashboard. Railway hosts the API, worker, PostgreSQL, and Redis. Connect a separate S3-compatible bucket before enabling hosted file import and retention.
 
 ## 11. Observability of LeanLoop itself
 

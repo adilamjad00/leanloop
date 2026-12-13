@@ -1,137 +1,111 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { randomUUID } from "node:crypto";
+import { HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { v4 as uuid } from "uuid";
+import { bucketName, s3Client } from "@leanloop/ingest/storage";
+import { Queue } from "bullmq";
 
-const s3Client = new S3Client({
-  region: process.env.AWS_REGION || "us-east-1",
-  endpoint: process.env.S3_ENDPOINT,
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
-  },
-});
+export const maxUploadBytes = 200 * 1024 * 1024;
+const uploadWindow = 3600;
+const progressWindow = 7 * 24 * 3600;
 
-const bucketName = process.env.S3_BUCKET || "leanloop-payloads";
-const urlExpirationSeconds = 3600; // 1 hour
-
-export interface UploadSession {
+interface UploadSession {
   uploadId: string;
+  workspaceId: string;
   projectId: string;
   s3Key: string;
-  uploadUrl: string;
-  expiresAt: Date;
-  fileSize?: number;
-  uploadedAt?: Date;
-  status: "pending" | "completed" | "failed";
+  expiresAt: string;
 }
 
-const activeUploads = new Map<string, UploadSession>();
+interface ImportFileData extends UploadSession {
+  fileSize: number;
+  etag?: string;
+  versionId?: string;
+}
 
-export async function createUploadSession(projectId: string): Promise<UploadSession> {
-  const uploadId = uuid();
+let queue: Queue<ImportFileData> | undefined;
+
+function importQueue() {
+  const redis = new URL(process.env.REDIS_URL || "redis://localhost:6379");
+  queue ??= new Queue("import-file", {
+    connection: {
+      host: redis.hostname,
+      port: Number(redis.port || 6379),
+      username: redis.username ? decodeURIComponent(redis.username) : undefined,
+      password: redis.password ? decodeURIComponent(redis.password) : undefined,
+      db: Number(redis.pathname.slice(1) || 0),
+      tls: redis.protocol === "rediss:" ? {} : undefined,
+    },
+  });
+  return queue;
+}
+
+export async function createUploadSession(projectId: string, workspaceId: string) {
+  if (!process.env.S3_BUCKET) throw new Error("File import storage is unavailable");
+  const uploadId = randomUUID();
   const s3Key = `uploads/${projectId}/${uploadId}/traces.jsonl`;
-
-  const command = new PutObjectCommand({
-    Bucket: bucketName,
-    Key: s3Key,
+  const expiresAt = new Date(Date.now() + uploadWindow * 1000).toISOString();
+  const session: UploadSession = { uploadId, workspaceId, projectId, s3Key, expiresAt };
+  const uploadUrl = await getSignedUrl(
+    s3Client,
+    new PutObjectCommand({
+      Bucket: bucketName,
+      Key: s3Key,
+    }),
+    { expiresIn: uploadWindow },
+  );
+  await (await importQueue().client).set(`leanloop:upload:${uploadId}`, JSON.stringify(session), {
+    EX: progressWindow,
   });
-
-  const uploadUrl = await getSignedUrl(s3Client, command, {
-    expiresIn: urlExpirationSeconds,
-  });
-
-  const session: UploadSession = {
-    uploadId,
-    projectId,
-    s3Key,
-    uploadUrl,
-    expiresAt: new Date(Date.now() + urlExpirationSeconds * 1000),
-    status: "pending",
-  };
-
-  activeUploads.set(uploadId, session);
-
-  return session;
-}
-
-export async function completeUpload(uploadId: string, fileSize: number): Promise<UploadSession> {
-  const session = activeUploads.get(uploadId);
-  if (!session) {
-    throw new Error("Upload session not found");
-  }
-
-  session.status = "completed";
-  session.fileSize = fileSize;
-  session.uploadedAt = new Date();
-
-  activeUploads.set(uploadId, session);
-
-  return session;
+  return { ...session, uploadUrl };
 }
 
 export async function getUploadSession(uploadId: string): Promise<UploadSession | null> {
-  return activeUploads.get(uploadId) || null;
+  const saved = await (await importQueue().client).get(`leanloop:upload:${uploadId}`);
+  return saved ? (JSON.parse(saved) as UploadSession) : null;
 }
 
-export async function streamJsonlFromS3(
-  s3Key: string,
-  onLine: (line: string) => Promise<void>,
-): Promise<{ lineCount: number; bytesProcessed: number }> {
-  const command = new GetObjectCommand({
-    Bucket: bucketName,
-    Key: s3Key,
-  });
+export async function completeUpload(uploadId: string, fileSize: number) {
+  const existing = await importQueue().getJob(uploadId);
+  if (existing) return { jobId: existing.id, uploadId };
+  const session = await getUploadSession(uploadId);
+  if (!session || Date.parse(session.expiresAt) <= Date.now()) return null;
 
-  const response = await s3Client.send(command);
-  const body = response.Body;
-
-  if (!body) {
-    throw new Error("Failed to read file from S3");
-  }
-
-  let lineCount = 0;
-  let bytesProcessed = 0;
-  let buffer = "";
-
-  // Convert stream to async iterator
-  const stream = body && typeof body === "object" ? (body as AsyncIterable<Uint8Array>) : null;
-
-  if (!stream) {
-    throw new Error("Stream is not async iterable");
-  }
-
-  for await (const chunk of stream) {
-    buffer += Buffer.from(chunk).toString("utf-8");
-    bytesProcessed += chunk.length;
-
-    // Process complete lines
-    const lines = buffer.split("\n");
-    buffer = lines[lines.length - 1] || "";
-
-    for (let i = 0; i < lines.length - 1; i++) {
-      const line = lines[i]?.trim();
-      if (line) {
-        await onLine(line);
-        lineCount++;
+  const object = await s3Client
+    .send(new HeadObjectCommand({ Bucket: bucketName, Key: session.s3Key }))
+    .catch((error: unknown) => {
+      if (
+        (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404
+      ) {
+        return null;
       }
-    }
-  }
-
-  // Process remaining buffer
-  if (buffer.trim()) {
-    await onLine(buffer.trim());
-    lineCount++;
-  }
-
-  return { lineCount, bytesProcessed };
+      throw error;
+    });
+  if (!object || object.ContentLength !== fileSize || fileSize > maxUploadBytes) return null;
+  const job = await importQueue().add(
+    "import-file",
+    {
+      ...session,
+      fileSize,
+      etag: object.ETag,
+      versionId: object.VersionId,
+    },
+    {
+      jobId: uploadId,
+      removeOnComplete: { age: progressWindow },
+      removeOnFail: { age: progressWindow },
+    },
+  );
+  return { jobId: job.id, uploadId };
 }
 
-export function getUploadProgress(uploadId: string): number {
-  const session = activeUploads.get(uploadId);
-  if (!session || !session.fileSize) {
-    return 0;
-  }
-
-  // In production, track actual bytes uploaded via CloudWatch or custom metrics
-  return session.status === "completed" ? 100 : 0;
+export async function getUploadProgress(uploadId: string) {
+  const job = await importQueue().getJob(uploadId);
+  if (!job) return { status: "pending", progress: 0 };
+  const state = await job.getState();
+  return {
+    status: state === "waiting" ? "queued" : state,
+    progress: job.progress,
+    fileSize: job.data.fileSize,
+    ...(state === "completed" ? { result: job.returnvalue } : {}),
+  };
 }

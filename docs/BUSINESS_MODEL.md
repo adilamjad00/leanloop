@@ -43,7 +43,7 @@ Replays use the customer's provider key (BYOK). LeanLoop never resells tokens in
 
 ## 5. Go-to-market
 
-1. Free CLI as wedge: `npx leanloop audit traces.jsonl` prints top waste with dollar estimates. Open source (MIT) detectors.
+1. Free CLI as wedge: `npx @leanloop/cli audit traces.jsonl` prints top waste with dollar estimates. Open source (MIT) detectors.
 2. Content: "State of Agent Waste" report from public benchmarks and anonymized partner data. Weekly teardown posts ("We audited an open-source coding agent: 41% of tokens were repeated tool schemas").
 3. Community: Show HN, r/LocalLLaMA, AI Engineer community, LangChain and Langfuse Discords, X.
 4. Integrations as distribution: Langfuse and LangSmith importers, listings in their integration pages.

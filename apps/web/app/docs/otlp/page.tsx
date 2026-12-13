@@ -12,7 +12,10 @@ export default function OtlpDocs() {
         relationships, timestamps, and error state. The current mapper imports generic spans. Use
         native ingest for model usage and tool evidence needed by the waste detectors.
       </p>
-      <p>HTTP 202 means the spans were queued. The endpoint returns HTTP 415 for OTLP Protobuf.</p>
+      <p>
+        HTTP 202 means the spans were queued. This endpoint also accepts OTLP Protobuf via HTTP with
+        the <code>application/x-protobuf</code> content type.
+      </p>
     </article>
   );
 }

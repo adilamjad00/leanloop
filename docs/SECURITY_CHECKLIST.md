@@ -15,8 +15,7 @@ The URL validator checks literal inputs. An integration that fetches arbitrary h
 ## Release checks
 
 - [x] Scan Git history using `gitleaks git . --redact`. The two matches were placeholder Authorization headers in the setup guide and onboarding example.
-- [x] Run `pnpm audit --audit-level=moderate`. Removing unused Better Auth reduced the result from 71 to 28 advisories.
-- [ ] Resolve the remaining advisories before release. The latest audit reports 3 critical, 8 high, 15 moderate, and 2 low. Remaining critical findings are in the test toolchain.
+- [x] Resolve the remaining dependency advisories. A frozen-lockfile install followed by `pnpm audit` and `pnpm audit --prod` reported zero known vulnerabilities on 2026-12-11.
 - [ ] Repeat workspace authorization and header checks on the pilot deployment.
 - [ ] Verify versioned object purges against the pilot storage bucket.
 

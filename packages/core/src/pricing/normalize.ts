@@ -1,4 +1,4 @@
-import modelsData from "./models.json";
+import modelsData from "./models.json" with { type: "json" };
 
 const aliasMap = new Map<string, string>();
 

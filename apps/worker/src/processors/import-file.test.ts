@@ -1,56 +1,90 @@
-import { describe, expect, it, vi } from "vitest";
+import type { Job } from "bullmq";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type ImportFileJob, importFileProcessor } from "./import-file";
+
+const mocks = vi.hoisted(() => ({
+  getProject: vi.fn(),
+  s3: vi.fn(),
+  prepare: vi.fn(),
+  persist: vi.fn(),
+  quota: vi.fn(),
+  usage: vi.fn(),
+}));
+
+vi.mock("@leanloop/db", () => ({ createRepos: () => ({ getProject: mocks.getProject }) }));
+vi.mock("@leanloop/ingest/storage", () => ({
+  bucketName: "test-bucket",
+  s3Client: { send: mocks.s3 },
+}));
+vi.mock("@leanloop/ingest/batch", () => ({ processIngestBatch: mocks.prepare }));
+vi.mock("@leanloop/ingest/usage", () => ({
+  assertSpanQuota: mocks.quota,
+  recordSpanUsage: mocks.usage,
+}));
+vi.mock("./ingest-batch", () => ({ persistIngestBatch: mocks.persist }));
+
+const jobData = {
+  workspaceId: "workspace",
+  projectId: "project",
+  uploadId: "upload",
+  s3Key: "uploads/project/upload/traces.jsonl",
+  etag: '"etag"',
+  versionId: "version",
+};
 
 describe("importFileProcessor", () => {
-  it("should stream JSONL file and process batches", async () => {
-    // Mock job
-    const mockJob = {
-      data: {
-        workspaceId: "ws-1",
-        projectId: "proj-1",
-        s3Key: "uploads/proj-1/upload-123/traces.jsonl",
-        uploadId: "upload-123",
-      },
-      updateProgress: vi.fn(),
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getProject.mockResolvedValue({ payloadMode: "hash_only" });
+    mocks.prepare.mockResolvedValue({ prepared: true });
+    mocks.persist.mockResolvedValue({ insertedCount: 1 });
+  });
+
+  it("decodes split UTF-8, skips malformed rows, and persists progress", async () => {
+    const span = {
+      traceId: "trace",
+      spanId: "span",
+      kind: "agent",
+      name: "résumé",
+      status: "ok",
+      startTime: "2026-12-11T12:00:00.000Z",
+      endTime: "2026-12-11T12:00:01.000Z",
     };
-
-    expect(mockJob.data.s3Key).toMatch(/\.jsonl$/);
-    expect(mockJob.data.uploadId).toBe("upload-123");
-  });
-
-  it("should handle large files without loading into memory", () => {
-    // The streaming approach means we never load the whole file
-    // Just verify the expected behavior
-    expect(true).toBe(true);
-  });
-
-  it("should count successes and errors", () => {
-    // Mock tracking counters
-    const tracker = {
-      lineCount: 0,
-      successCount: 0,
-      errorCount: 0,
+    const bytes = Buffer.from(`${JSON.stringify(span)}\r\n{invalid`);
+    const split = bytes.indexOf(Buffer.from("é")) + 1;
+    const body = async function* () {
+      yield bytes.subarray(0, split);
+      yield bytes.subarray(split);
     };
+    mocks.s3.mockResolvedValue({ Body: body(), ContentLength: bytes.length });
+    const updateProgress = vi.fn();
+    const job = {
+      data: { ...jobData, fileSize: bytes.length },
+      updateProgress,
+    } as unknown as Job<ImportFileJob>;
 
-    // Simulate processing 100 lines
-    for (let i = 0; i < 100; i++) {
-      if (i % 10 === 0) {
-        tracker.errorCount++;
-      } else {
-        tracker.successCount++;
-      }
-      tracker.lineCount++;
-    }
-
-    expect(tracker.lineCount).toBe(100);
-    expect(tracker.successCount).toBe(90);
-    expect(tracker.errorCount).toBe(10);
+    expect(await importFileProcessor(job)).toEqual({
+      lineCount: 2,
+      successCount: 1,
+      errorCount: 1,
+      bytesProcessed: bytes.length,
+    });
+    expect(mocks.s3.mock.calls[0]?.[0].input).toMatchObject({
+      VersionId: "version",
+      IfMatch: '"etag"',
+    });
+    expect(mocks.prepare.mock.calls[0]?.[2].spans[0].name).toBe("résumé");
+    expect(mocks.quota).toHaveBeenCalledWith("workspace", 1);
+    expect(mocks.usage).toHaveBeenCalledWith("workspace", 1);
+    expect(updateProgress.mock.calls).toEqual([[99], [100]]);
   });
 
-  it("should calculate throughput metrics", () => {
-    const lineCount = 10000;
-    const elapsedMs = 5000;
-    const throughput = Math.round((lineCount / elapsedMs) * 1000);
+  it("does not read an object from another project", async () => {
+    const job = {
+      data: { ...jobData, s3Key: "uploads/other/upload/traces.jsonl", fileSize: 10 },
+    } as Job<ImportFileJob>;
 
-    expect(throughput).toBe(2000); // 2000 lines/sec
+    await expect(importFileProcessor(job)).rejects.toThrow("Invalid import project or object");
+    expect(mocks.s3).not.toHaveBeenCalled();
   });
 });

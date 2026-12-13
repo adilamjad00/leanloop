@@ -27,7 +27,11 @@
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "lint": "biome check src",
@@ -42,5 +46,22 @@
   },
   "dependencies": {
     "zod": "^4.6.6"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "LeanLoop contributors",
+    "url": "https://leanloop7.vercel.app"
+  },
+  "homepage": "https://leanloop7.vercel.app/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adilamjad00/leanloop.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/adilamjad00/leanloop/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

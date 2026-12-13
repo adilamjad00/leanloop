@@ -21,6 +21,7 @@ vi.mock("../services/usage", () => ({
   SpanQuotaExceededError: class SpanQuotaExceededError extends Error {},
 }));
 vi.mock("../services/file-upload", () => ({
+  maxUploadBytes: 200 * 1024 * 1024,
   createUploadSession: fake.upload,
   completeUpload: vi.fn(),
   getUploadSession: vi.fn(),

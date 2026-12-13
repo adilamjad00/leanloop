@@ -51,7 +51,6 @@ const PLANS = [
       "50 API keys",
       "90-day retention",
       "All 8 detectors",
-      "Replay lab",
       "Email support",
     ],
   },
@@ -213,7 +212,7 @@ export default async function BillingPage({
           return (
             <Card
               key={plan.id}
-              className={`relative p-5 ${plan.highlighted ? "border-brand/40 bg-gradient-to-b from-[#181630] to-panel" : ""}`}
+              className={`relative p-5 ${plan.highlighted ? "border-[#3A3A3A] bg-[#131313]" : ""}`}
             >
               {plan.highlighted && (
                 <span className="absolute right-4 top-4 rounded-full bg-brand/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-200">
@@ -249,7 +248,7 @@ export default async function BillingPage({
               ) : plan.id === "enterprise" ? (
                 <a
                   href={`mailto:sales@leanloop.dev?subject=${encodeURIComponent(`Upgrade to ${plan.name}`)}`}
-                  className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-2 text-[12px] font-semibold text-foreground transition-colors hover:bg-[#232327]"
+                  className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-md border border-line bg-elevated px-3 py-2 text-[12px] font-semibold text-foreground transition-colors hover:bg-[#1C1C1C]"
                 >
                   Contact sales
                   <ArrowUpRight className="h-3 w-3" />
@@ -262,7 +261,7 @@ export default async function BillingPage({
                     className={`flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[12px] font-semibold transition-colors ${
                       plan.highlighted
                         ? "bg-brand text-white hover:bg-brand-400"
-                        : "border border-line bg-elevated text-foreground hover:bg-[#232327]"
+                        : "border border-line bg-elevated text-foreground hover:bg-[#1C1C1C]"
                     }`}
                   >
                     Upgrade to {plan.name}

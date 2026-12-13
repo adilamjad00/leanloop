@@ -10,6 +10,7 @@ coverage/
 # tsc sometimes emits next to sources when a package tsconfig lacks outDir
 packages/*/src/**/*.js
 packages/*/src/**/*.d.ts
+!packages/ingest/src/brotli.d.ts
 
 # IDE
 .vscode/
