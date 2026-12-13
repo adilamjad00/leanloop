@@ -1,5 +1,5 @@
-import type { SpanNode } from "../types/trace";
-import { getModelInfo, normalizeModelId } from "./normalize";
+import type { SpanNode } from "../types/trace.js";
+import { getModelInfo, normalizeModelId } from "./normalize.js";
 
 export interface CostResult {
   costUsd: number | null;

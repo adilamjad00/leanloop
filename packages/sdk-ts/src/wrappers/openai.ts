@@ -1,5 +1,5 @@
 import { v4 as uuid } from "uuid";
-import { type SpanData, getLeanLoopClient } from "../client";
+import { type SpanData, getLeanLoopClient } from "../client.js";
 
 // biome-ignore lint/suspicious/noExplicitAny: Dynamic OpenAI client interception
 export function wrapOpenAI(openaiClient: any) {

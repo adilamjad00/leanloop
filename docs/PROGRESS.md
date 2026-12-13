@@ -1,61 +1,58 @@
-# LeanLoop progress — remaining work
+# LeanLoop progress
 
-Last updated: 2026-12-09
+Updated 2026-12-13. This file tracks launch decisions, verification, and remaining work. The [implementation plan](IMPLEMENTATION_PLAN.md) records the original milestones.
 
-This file lists **only work that is not done or not yet verified**. Completed work is removed from this file; task definitions are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Do not add completed items here.
+### December 13 release checks
 
-## Blocking decisions (founder)
+- Vercel lists commit `9462e0a` as ready in production. The public landing page, docs, CLI docs, and sign-in page returned HTTP 200. An anonymous dashboard request redirected to sign-in.
+- The bundled CLI audited 50,500 spans across 500 synthetic traces in 3.29 seconds and reported five findings with savings estimates. This meets the local CLI performance target in the MVP scope. The registry installation remains a separate release check.
+- The first database test run failed because PostgreSQL refused the connection on port 5432. Use a migrated database for the release CI and staging isolation checks.
+- The local npm CLI returned `ENEEDAUTH`. The publishing workflow still needs an authorized npm release account.
 
-- D-001 final name and domain (blocks npm/domain publication).
-- D-005 BYOK replays (blocks live replay verification).
-- D-008 hosting target for the API and worker (blocks production deploy checks).
-- D-011 license for the open-source CLI/SDK (blocks publication).
+### Remaining checklist
 
-## Phase 0 — Customer validation
+- [ ] Authorize a Railway staging project. Provision dedicated PostgreSQL and Redis and deploy the API and worker. Migrate staging and connect a protected Vercel Preview. Add isolated object storage before testing file import or retention in staging.
+- [ ] Sign in on the hosted Preview in a browser and verify a trace sent to the staging API appears after the staging worker processes it. Repeat with a second workspace to verify isolation.
+- [ ] Run release CI from a clean checkout of the deployment branch and confirm the build, tests, typecheck, and lint jobs pass.
+- [ ] Confirm whether launch requires the product plan's final-output, regex, JSON Schema, or webhook rule formats. The locally verified rule format matches literal text in span names.
+- [ ] Validate the deployed landing page in a browser, including navigation, pricing, docs, sign-in, CLI demo, and light/dark themes.
+- [ ] Provision the private pilot on the intended deployment. Recruit five design partners, obtain consent and three real trace samples, review a finding with the pilot team, and maintain the weekly feedback log.
+- [ ] Before expanding the private Replay preview, run one approved, budgeted real-provider comparison. Verify output requirements, actual costs, and the exported patch. Customer-provided keys and model judging are post-launch work.
+- [ ] Verify Polar sandbox checkout, signed webhooks, plan updates, usage persistence and limits, early-adopter seat cap, order history, and customer portal.
+- [ ] Claim or authorize the `@leanloop` npm organization, publish core, SDK, and CLI with provenance, and test the registry versions in a clean directory.
+- [ ] Publish a telemetry report with consented samples, a documented sampling method, and cited data. Finish monitoring, rollback rehearsal, and launch communications.
 
-- [ ] Record evidence of 15 customer interviews.
-- [ ] Confirm 5 design partners.
-- [ ] Collect 3 real (non-synthetic) trace samples.
+### Manual production tasks
 
-## Phase 2 — Hosted pipeline
+**Authorize release accounts**
 
-- [ ] Verify file-upload import end to end, including a large streaming import and visible progress. Blocked: no registry access for the MinIO images.
-- [ ] Verify the outcomes API: a late success event must change the CPST rollup for that day.
-- [ ] Re-run the hosted pipeline acceptance (ingest → worker → finding → dashboard) on a brand-new database.
+1. Sign in to Railway and create or grant access to a LeanLoop staging project. Confirm the hosting plan and spending limit before enabling paid usage.
+2. Create or gain publishing access to the `@leanloop` organization on npm and enable 2FA. Follow the [npm publishing guide](NPM_PUBLISH_GUIDE.md) to authorize the release workflow.
 
-## Phase 3 — Dashboard
+The local Railway CLI and npm CLI both require account authorization before remote provisioning or publishing can continue.
 
-- [ ] Verify the onboarding wizard with live data (new user reaches first trace using guidance only).
+**Deploy and verify staging**
 
-## Phase 4 — Replay Lab
+1. In Railway, create or grant access to dedicated staging PostgreSQL and Redis resources plus two long-running services for the API and worker.
+2. Identify the staging Git revision. Provision the two services, set their environment variables, and deploy a branch-specific Vercel Preview. The [staging deployment and trace guide](../DEPLOYMENT_GUIDE.md#connect-a-staging-preview-and-verify-a-trace) has the settings, commands, and smoke test.
+3. Once the trace appears in the hosted dashboard, repeat the access checks with a second workspace. For release acceptance, also check pricing, docs, primary CTAs, the CLI demo, and both themes on the deployed origin.
 
-- [ ] Verify replays with live provider credentials. The last live OpenAI attempt returned HTTP 429 and saved no pair.
-- [ ] Verify exported patches against live-provider replay results.
-- [ ] Set a judge model key and run one pairwise judged replay.
+**Run the private pilot and live Replay**
 
-## Phase 5 — Hardening and private beta
+1. Recruit five willing teams and obtain permission before ingesting traces. Agree on redaction, storage and who can access each workspace. Collect three real samples.
+2. Privately deliver a one-time code to the pilot member. Ask them to send a trace from their intended workspace. Review one finding together and record actionable feedback.
+3. For the private Replay preview, configure the same `REPLAY_WORKSPACE_ID` on the dashboard, API, and worker. Set the operator's provider credential on the worker. When the budget and prompt are approved, compare actual costs and output requirements and verify the exported patch.
 
-- [ ] Verify retention/purge against the pilot object bucket. Blocked: object storage is disabled locally.
-- [ ] Onboard 5 design partners and keep the weekly feedback log in `docs/feedback/`.
-- [ ] Provision the designated pilot workspace and member on their private deployment, then repeat the access checks there.
-- [ ] Ingest a run from the pilot team and review the finding with them.
+**Verify Polar sandbox**
 
-## Phase 6 — Launch
+1. Create the four plan products in Polar sandbox. Configure `POLAR_ENVIRONMENT=sandbox`, `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, and the four `POLAR_PRODUCT_*` IDs on the staging API.
+2. Register the public staging `/v1/billing/webhook` endpoint in Polar. Start a checkout as a workspace owner and finish it with sandbox payment details.
+3. Verify Polar accepted the signed webhook and the app updated the subscription. Check plan limits, usage, the early-adopter seat cap, order history, and the customer portal using test workspaces. Keep sandbox and production credentials separate.
 
-- [ ] Verify Polar billing end to end with sandbox keys: checkout, webhook signature check, early-adopter seat cap, plan limits, usage persistence, customer portal, order history. Code and unit tests are done; needs `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, the four `POLAR_PRODUCT_*` ids, and a public webhook URL.
-- [ ] Set the production environment variables on Vercel (`DATABASE_URL`, `REPLAY_API_URL`, `BETTER_AUTH_SECRET`, `API_KEY_PEPPER`) and test the deployed dashboard at https://leanloop-web.vercel.app with a real database. The build and the landing pages are live; the dashboard still has no database.
-- [ ] Publish `leanloop`, `@leanloop/sdk`, and `@leanloop/core` to npm with provenance; confirm the published packages install and run. Needs `NPM_TOKEN`, the final package name/domain (D-001), and a license file (D-011).
-- [ ] Verify the landing page in a browser on the deployed origin: every CTA, pricing link, CLI demo, docs link, and dark/light theme.
-- [ ] Publish a customer-telemetry edition of the "State of Agent Waste" report with a documented sampling method and cited data. Needs Phase 0 partners.
-- [ ] Complete production launch checks: monitoring/alerts, rollback runbook, launch-channel execution.
+**Publish and launch**
 
-## Phases 7–9 — Later
-
-- [ ] Delivery and acceptance remain unverified. Add task breakdowns before starting.
-
-## Environment constraints affecting verification
-
-- The Docker registry in this environment denies pulls for `minio/minio` and `minio/mc`. S3 uploads, presigned URLs, and object-backed retention stay disabled until a registry or an external bucket is available.
-- Live replay needs valid provider credentials; the last recorded attempt was rate-limited (HTTP 429). A judge model key is also needed for pairwise quality scoring.
-- npm publication needs registry credentials and 2FA. Polar needs an access token, a webhook secret, and product ids.
-- The local shell exports `PORT=0`. Start dev servers with `PORT=3000` and `PORT=3001` (see RUN_LOCALLY.md) or they bind to a random port.
+1. Confirm npm ownership, release versions, and publishing permissions. The release workflow packs and tests the artifacts before publication.
+2. Publish core, SDK, then CLI using the [npm publishing guide](NPM_PUBLISH_GUIDE.md). From a clean directory, install the public packages and run the CLI audit and SDK example.
+3. Prepare the telemetry report using consented data. Document sample selection, time range and denominators. Cite the supporting data and remove identifying details.
+4. Set up alerts for API errors, queue failures, database health, and webhook failures. Rehearse restoring a previous deployment and recovering the database before changing DNS or announcing the release.
+5. After staging checks pass, repeat the deployment and smoke checks in production. Schedule and execute the approved launch communications.

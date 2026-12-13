@@ -10,7 +10,7 @@ export default async function AuthPage({
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-hero-glow" />
-      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+      <header className="relative z-10 mx-auto flex h-12 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <Brand href="/" />
         <Link href="/docs" className="text-[12px] text-muted-foreground hover:text-foreground">
           Documentation

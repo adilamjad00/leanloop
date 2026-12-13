@@ -1,0 +1,16 @@
+FROM node:22-bookworm-slim
+
+RUN corepack enable && mkdir -p /app && chown node:node /app
+WORKDIR /app
+
+COPY --chown=node:node . .
+RUN chmod -R u+rwX /app
+USER node
+RUN --mount=type=cache,target=/home/node/.pnpm-store,uid=1000,gid=1000 \
+    pnpm install --frozen-lockfile --store-dir=/home/node/.pnpm-store \
+    && pnpm exec turbo run build --filter=leanloop-api^... --filter=leanloop-worker^...
+
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+EXPOSE 3001
+CMD ["pnpm", "--filter", "leanloop-api", "dev"]

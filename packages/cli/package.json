@@ -1,21 +1,20 @@
 {
-  "name": "leanloop",
+  "name": "@leanloop/cli",
   "version": "0.1.0",
   "description": "CLI for LeanLoop - Find and fix waste in AI agents",
   "author": {
-    "name": "LeanLoop Team",
-    "email": "team@leanloop.dev",
-    "url": "https://leanloop.dev"
+    "name": "LeanLoop contributors",
+    "url": "https://leanloop7.vercel.app"
   },
   "license": "MIT",
-  "homepage": "https://leanloop.dev",
+  "homepage": "https://leanloop7.vercel.app/docs",
   "repository": {
     "type": "git",
-    "url": "https://github.com/anthropics/leanloop",
+    "url": "git+https://github.com/adilamjad00/leanloop.git",
     "directory": "packages/cli"
   },
   "bugs": {
-    "url": "https://github.com/anthropics/leanloop/issues"
+    "url": "https://github.com/adilamjad00/leanloop/issues"
   },
   "keywords": [
     "ai",
@@ -36,12 +35,12 @@
     "dist/index.js",
     "dist/index.d.ts",
     "dist/commands/audit.d.ts",
+    "dist/THIRD_PARTY_NOTICES.txt",
     "README.md",
     "LICENSE"
   ],
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "scripts": {
     "build": "node build.mjs && tsc --noCheck --emitDeclarationOnly --declarationMap false",

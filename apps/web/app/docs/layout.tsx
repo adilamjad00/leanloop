@@ -35,10 +35,10 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-40 border-b border-line/60 bg-background/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-4">
             <Brand href="/" />
-            <span className="hidden text-[11.5px] text-subtle sm:block">Documentation</span>
+            <span className="hidden text-[10.5px] text-[#5C5C5C] sm:block">Documentation</span>
           </div>
           <nav className="flex items-center gap-2">
             <Link href="/dashboard" className="btn">
@@ -54,7 +54,7 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
 
       <div className="mx-auto flex max-w-6xl gap-8 px-4 py-9 sm:px-6">
         <aside className="hidden w-52 shrink-0 md:block">
-          <nav className="sticky top-24 space-y-6">
+          <nav className="sticky top-20 space-y-6">
             {SECTIONS.map((section) => (
               <div key={section.title}>
                 <p className="section-label">{section.title}</p>

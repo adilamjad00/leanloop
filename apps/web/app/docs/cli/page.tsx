@@ -6,7 +6,7 @@ export default function CliDocs() {
         From the repository root, build the CLI and audit the bundled JSONL sample. The audit reads
         the file locally.
       </p>
-      <pre>{`pnpm --filter leanloop build
+      <pre>{`pnpm --filter @leanloop/cli build
 node packages/cli/dist/cli.js audit examples/traces/wasteful-agent.jsonl --format table`}</pre>
       <p>
         Use <code>--format json</code> or <code>--format md</code> to save a report, and{" "}

@@ -5,7 +5,7 @@
 @layer base {
   :root {
     color-scheme: dark;
-    --sidebar-width: 260px;
+    --sidebar-width: 248px;
   }
 
   * {
@@ -19,12 +19,13 @@
 
   body {
     @apply bg-background text-foreground font-sans;
-    font-feature-settings: "cv11", "ss01";
-    font-variation-settings: "opsz" 32;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+    letter-spacing: -0.006em;
   }
 
   ::selection {
-    background: rgba(88, 76, 180, 0.4);
+    background: rgba(124, 92, 252, 0.35);
+    color: #ffffff;
   }
 
   ::-webkit-scrollbar {
@@ -35,66 +36,99 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #2a2a30;
+    background: #262626;
     border-radius: 999px;
-    border: 3px solid #0a0a0b;
+    border: 3px solid #0a0a0a;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3a3a42;
+    background: #333333;
+  }
+
+  :focus-visible {
+    outline: 2px solid #525252;
+    outline-offset: 2px;
   }
 }
 
 @layer components {
   .surface-panel {
-    @apply rounded-xl border border-line bg-panel shadow-panel;
+    @apply rounded-xl border border-line bg-panel;
   }
 
   .surface-card {
-    @apply rounded-xl border border-line/80 bg-card;
+    @apply rounded-xl border border-line bg-card;
   }
 
   .card-hover {
-    @apply transition-colors duration-200 hover:border-line hover:bg-elevated/60;
+    @apply transition-colors duration-150 hover:border-[#2E2E2E] hover:bg-[#131313];
   }
 
   .display-xl {
-    @apply font-display text-[2.6rem] leading-[1.05] tracking-[-0.01em] text-foreground;
+    @apply font-sans text-[2.35rem] font-medium leading-[1.08] tracking-[-0.03em] text-foreground;
   }
 
   .display-lg {
-    @apply font-display text-[2rem] leading-[1.1] tracking-[-0.01em] text-foreground;
+    @apply font-sans text-[1.65rem] font-medium leading-[1.15] tracking-[-0.025em] text-foreground;
+  }
+
+  .card-title {
+    @apply text-[13.5px] font-medium leading-none tracking-[-0.01em] text-foreground;
+  }
+
+  .card-subtitle {
+    @apply mt-1.5 text-[11.5px] leading-relaxed text-subtle;
   }
 
   .section-label {
-    @apply text-[10px] font-semibold uppercase tracking-[0.18em] text-subtle;
+    @apply text-[10px] font-medium uppercase tracking-[0.14em] text-subtle;
   }
 
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-md border border-line bg-elevated px-3.5 py-2 text-[13px] font-medium text-foreground transition-colors duration-150 hover:bg-[#232327] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex h-8 select-none items-center justify-center gap-1.5 rounded-lg border border-line bg-[#151515] px-3 text-[12.5px] font-medium text-foreground transition-colors duration-150 hover:border-[#303030] hover:bg-[#1C1C1C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A3A3A] disabled:pointer-events-none disabled:opacity-50;
   }
 
   .btn-primary {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-md border border-brand/60 bg-brand px-3.5 py-2 text-[13px] font-semibold text-brand-foreground transition-colors duration-150 hover:bg-brand-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex h-8 select-none items-center justify-center gap-1.5 rounded-lg border border-[#E8E8E8] bg-[#F5F5F5] px-3 text-[12.5px] font-medium text-[#0A0A0A] transition-colors duration-150 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4A4A4A] disabled:pointer-events-none disabled:opacity-50;
   }
 
   .btn-ghost {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-md border border-transparent px-3 py-2 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-elevated hover:text-foreground;
+    @apply inline-flex h-8 select-none items-center justify-center gap-1.5 rounded-lg border border-transparent px-2.5 text-[12.5px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-elevated hover:text-foreground;
+  }
+
+  .icon-btn {
+    @apply inline-flex h-8 w-8 select-none items-center justify-center rounded-lg border border-line bg-transparent text-muted-foreground transition-colors duration-150 hover:border-[#303030] hover:bg-elevated hover:text-foreground;
   }
 
   .input {
-    @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-[13px] text-foreground placeholder:text-subtle focus:border-brand/70 focus:outline-none focus:ring-1 focus:ring-brand/40;
+    @apply w-full rounded-lg border border-line bg-[#0E0E0E] px-3 py-2 text-[12.5px] text-foreground placeholder:text-subtle transition-colors focus:border-[#3A3A3A] focus:outline-none focus:ring-1 focus:ring-[#3A3A3A];
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-elevated px-2.5 py-1 text-[11px] font-medium text-muted-foreground;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-[#151515] px-2.5 py-1 text-[11px] font-medium text-muted-foreground;
+  }
+
+  .tab {
+    @apply inline-flex h-7 items-center rounded-md px-2.5 text-[11.5px] font-medium text-subtle transition-colors hover:text-foreground;
+  }
+
+  .tab-active {
+    @apply bg-[#1E1E1E] text-foreground;
   }
 
   .nan-kpi {
-    @apply text-[2.1rem] font-semibold leading-none tracking-[-0.02em] text-foreground;
+    @apply text-[1.9rem] font-medium leading-none tracking-[-0.03em] text-foreground tabular-nums;
   }
 
   .grid-lines {
     @apply bg-grid-fade bg-[size:56px_56px];
+  }
+
+  .legend-item {
+    @apply inline-flex items-center gap-1.5 text-[11px] text-muted-foreground;
+  }
+
+  .legend-dot {
+    @apply h-[7px] w-[7px] rounded-full;
   }
 }
 
@@ -103,19 +137,19 @@
   @apply text-[13.5px] leading-relaxed text-muted-foreground;
 }
 .docs-content h1 {
-  @apply mb-3 mt-1 font-display text-[2.3rem] leading-tight tracking-[-0.01em] text-foreground;
+  @apply mb-3 mt-1 text-[1.9rem] font-medium leading-tight tracking-[-0.03em] text-foreground;
 }
 .docs-content h2 {
-  @apply mb-3 mt-9 border-t border-line/60 pt-6 text-[19px] font-semibold tracking-[-0.01em] text-foreground;
+  @apply mb-3 mt-9 border-t border-line/70 pt-6 text-[16px] font-medium tracking-[-0.01em] text-foreground;
 }
 .docs-content h3 {
-  @apply mb-2 mt-6 text-[15px] font-semibold text-foreground;
+  @apply mb-2 mt-6 text-[13.5px] font-medium text-foreground;
 }
 .docs-content p {
   @apply mb-4;
 }
 .docs-content a {
-  @apply text-brand-200 underline decoration-brand/40 underline-offset-2 hover:text-brand-100;
+  @apply text-foreground underline decoration-[#4A4A4A] underline-offset-2 hover:decoration-foreground;
 }
 .docs-content ul,
 .docs-content ol {
@@ -131,10 +165,10 @@
   @apply text-foreground;
 }
 .docs-content code {
-  @apply rounded border border-line bg-elevated px-1.5 py-0.5 font-mono text-[11.5px] text-brand-200;
+  @apply rounded border border-line bg-[#151515] px-1.5 py-0.5 font-mono text-[11.5px] text-[#D4D4D4];
 }
 .docs-content pre {
-  @apply mb-4 overflow-x-auto rounded-xl border border-line bg-[#0C0C0E] p-4 text-[11.5px] leading-[1.75] text-[#B9B1E9];
+  @apply mb-4 overflow-x-auto rounded-xl border border-line bg-[#0C0C0C] p-4 text-[11.5px] leading-[1.75] text-[#C7C7C7];
 }
 .docs-content pre code {
   @apply border-0 bg-transparent p-0 text-inherit;
@@ -143,14 +177,24 @@
   @apply mb-4 w-full border-collapse text-left text-[12.5px];
 }
 .docs-content th {
-  @apply border-b border-line px-3 py-2 text-[10.5px] uppercase tracking-[0.08em] text-subtle;
+  @apply border-b border-line px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-subtle;
 }
 .docs-content td {
-  @apply border-b border-line/50 px-3 py-2 align-top;
+  @apply border-b border-line/60 px-3 py-2 align-top;
 }
 .docs-content hr {
-  @apply my-8 border-line/60;
+  @apply my-8 border-line/70;
 }
 .docs-content blockquote {
-  @apply mb-4 border-l-2 border-brand/50 bg-surface px-4 py-3 text-muted-foreground;
+  @apply mb-4 border-l-2 border-[#3A3A3A] bg-surface px-4 py-3 text-muted-foreground;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

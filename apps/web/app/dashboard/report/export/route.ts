@@ -155,7 +155,7 @@ export async function GET(request: Request) {
       footer:
         "Savings are estimates derived from trace-level evidence and provider-reported usage. Verify against your own billing before committing to a roadmap.",
     });
-    return new Response(pdf, {
+    return new Response(new Uint8Array(pdf).buffer, {
       headers: {
         "content-type": "application/pdf",
         "content-disposition": `attachment; filename="leanloop-waste-report-${generatedAt.slice(0, 10)}.pdf"`,

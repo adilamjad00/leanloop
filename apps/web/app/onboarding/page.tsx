@@ -37,48 +37,88 @@ const METHODS: [Method, Method, Method] = [
   {
     id: "upload",
     name: "File import",
-    description: "Upload a JSONL export to audit historical runs before instrumenting.",
+    description:
+      "Import a JSONL file with one native span per line. Requires configured object storage.",
     icon: FileUp,
-    effort: "2 minutes",
+    effort: "5 minutes",
   },
 ];
 
 const SNIPPETS: Record<MethodId, string> = {
   sdk: `import { LeanLoopClient } from "@leanloop/sdk";
+import { randomUUID } from "node:crypto";
 
-const leanloop = new LeanLoopClient({
+const client = new LeanLoopClient({
   apiKey: process.env.LEANLOOP_API_KEY!,
   projectId: process.env.LEANLOOP_PROJECT_ID!,
+  baseUrl: process.env.LEANLOOP_API_URL!,
 });
 
-await leanloop.trace(
-  { taskType: "refund_request", agent: "atlas" },
-  async () => refundAgent.invoke(input),
-);`,
-  otlp: `curl -X POST http://localhost:3001/v1/ingest \\
-  -H "Authorization: Bearer $LEANLOOP_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "traceId": "run_01",
-    "taskType": "support_triage",
-    "outcome": "success",
-    "spans": [{
-      "spanId": "s1",
-      "name": "gpt-4o-mini completion",
-      "kind": "llm",
-      "model": "gpt-4o-mini",
-      "inputTokens": 1840,
-      "outputTokens": 220,
-      "costUsd": 0.0041,
-      "startTime": "2026-11-10T09:00:00Z",
-      "endTime": "2026-11-10T09:00:02Z"
-    }]
-  }'`,
-  upload: `# One JSON object per line
-{"traceId":"t1","spanId":"s1","kind":"llm","name":"chat","model":"gpt-4o-mini","status":"ok","inputTokens":1840,"outputTokens":220,"costUsd":0.0041}
+const traceId = randomUUID();
+client.recordSpan({
+  traceId,
+  spanId: randomUUID(),
+  name: "onboarding.sdk",
+  kind: "agent",
+  startTime: new Date(),
+  endTime: new Date(),
+  status: "ok",
+});
+await client.shutdown();
+console.log(traceId);`,
+  otlp: `import { randomBytes } from "node:crypto";
 
-# Upload from the CLI
-leanloop upload --project $LEANLOOP_PROJECT_ID runs.jsonl`,
+const traceId = randomBytes(16).toString("hex");
+const end = BigInt(Date.now()) * 1_000_000n;
+const response = await fetch(process.env.LEANLOOP_API_URL + "/v1/otlp/v1/traces", {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer " + process.env.LEANLOOP_API_KEY,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    resourceSpans: [{ scopeSpans: [{ spans: [{
+      traceId,
+      spanId: randomBytes(8).toString("hex"),
+      name: "onboarding.otlp",
+      startTimeUnixNano: String(end - 1_000_000n),
+      endTimeUnixNano: String(end),
+    }] }] }],
+  }),
+});
+if (response.status !== 202) throw new Error(await response.text());
+console.log(traceId);`,
+  upload: `import { openAsBlob } from "node:fs";
+
+const api = process.env.LEANLOOP_API_URL;
+const headers = { Authorization: "Bearer " + process.env.LEANLOOP_API_KEY };
+const file = await openAsBlob("runs.jsonl");
+
+async function post(path, input) {
+  const response = await fetch(api + path, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error(await response.text());
+  return response.json();
+}
+
+const { uploadId, uploadUrl } = await post("/v1/files/upload/request", {
+  projectId: process.env.LEANLOOP_PROJECT_ID,
+});
+const uploaded = await fetch(uploadUrl, { method: "PUT", body: file });
+if (!uploaded.ok) throw new Error(await uploaded.text());
+await post("/v1/files/upload/complete", { uploadId, fileSize: file.size });
+for (;;) {
+  const response = await fetch(api + "/v1/files/upload/" + uploadId + "/progress", { headers });
+  if (!response.ok) throw new Error(await response.text());
+  const progress = await response.json();
+  console.log(progress);
+  if (progress.status === "completed") break;
+  if (progress.status === "failed") throw new Error("The import job failed");
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+}`,
 };
 
 const STEPS = ["Method", "Connect", "Verify"];
@@ -93,7 +133,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-hero-glow" />
-      <header className="relative z-10 mx-auto flex h-16 max-w-4xl items-center justify-between px-4 sm:px-6">
+      <header className="relative z-10 mx-auto flex h-12 max-w-4xl items-center justify-between px-4 sm:px-6">
         <Brand href="/" />
         <Link href="/dashboard" className="text-[12px] text-muted-foreground hover:text-foreground">
           Skip to dashboard
@@ -107,8 +147,7 @@ export default function OnboardingPage() {
             Send your first trace.
           </h1>
           <p className="mx-auto mt-2 max-w-lg text-[13px] leading-relaxed text-muted-foreground">
-            Pick the integration that matches your stack. You will see the run, its spans and a CPST
-            number before the end of this page.
+            Pick an integration and send a test span.
           </p>
         </div>
 
@@ -212,8 +251,12 @@ export default function OnboardingPage() {
                   workspace settings
                 </Link>{" "}
                 and export it as <code className="rounded bg-elevated px-1">LEANLOOP_API_KEY</code>.
-                The local API listens on{" "}
-                <code className="rounded bg-elevated px-1">http://localhost:3001</code>.
+                For the SDK and file import, also set <code>LEANLOOP_PROJECT_ID</code> from project
+                settings. Set <code>LEANLOOP_API_URL</code> to your API origin. The local API
+                listens on <code className="rounded bg-elevated px-1">http://127.0.0.1:3001</code>.
+                {method === "sdk"
+                  ? " Run the example in your TypeScript project with @leanloop/sdk installed."
+                  : " Save the sample as onboarding.mjs, then run node onboarding.mjs with Node.js 22."}
               </div>
             </Card>
 
@@ -239,15 +282,15 @@ export default function OnboardingPage() {
                 <Check className="h-5 w-5" />
               </span>
               <h2 className="mt-4 font-display text-[1.9rem] leading-tight text-foreground">
-                You&apos;re connected.
+                Find your test trace.
               </h2>
               <p className="mx-auto mt-2 max-w-md text-[12.5px] leading-relaxed text-muted-foreground">
-                Traces appear on the overview within seconds. Detectors run after a trace is
-                assembled, so the first findings usually land on the next refresh.
+                Open Traces and look for your test trace. If it is missing, check that the key
+                belongs to the selected project and the worker is running.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-2">
-                <Link href="/dashboard" className="btn-primary">
-                  Open dashboard <ArrowRight className="h-3.5 w-3.5" />
+                <Link href="/dashboard/traces" className="btn-primary">
+                  Open Traces <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 <Link href="/dashboard/settings" className="btn">
                   API keys

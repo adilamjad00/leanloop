@@ -18,6 +18,7 @@
     "@leanloop/analysis": "workspace:*",
     "@leanloop/core": "workspace:*",
     "@leanloop/db": "workspace:*",
+    "@leanloop/ingest": "workspace:*",
     "@leanloop/detectors": "workspace:*",
     "@leanloop/replay": "workspace:*",
     "bullmq": "^5.11.0",

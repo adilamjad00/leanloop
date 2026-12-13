@@ -37,7 +37,7 @@ industry-wide savings rate.
 - **Reproduction**:
 
   ```bash
-  pnpm --filter leanloop build
+  pnpm --filter @leanloop/cli build
   node packages/cli/dist/cli.js audit examples/traces/wasteful-agent.jsonl --format json
   ```
 
@@ -88,7 +88,7 @@ documented sampling method. We have not published one.
 ## How to audit your own agent
 
 ```bash
-npx leanloop audit ./your-traces.jsonl --format table
+npx @leanloop/cli audit ./your-traces.jsonl --format table
 ```
 
 Start with the highest-severity finding, confirm the evidence spans, then apply

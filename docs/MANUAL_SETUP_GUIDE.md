@@ -41,46 +41,11 @@ S3_REGION=us-east-1
 
 ## 2. npm publication
 
-### Prepare
+The public package names are `@leanloop/core`, `@leanloop/sdk`, and `@leanloop/cli`, each under MIT. The installed CLI command is `leanloop`.
 
-1. Decide the package name (D-001) and the license (D-011). Add a `LICENSE` file at the repository root.
-2. Create an npm account. Turn on 2FA.
-3. Create an automation token: npm → Access Tokens → Granular Access Token → Publish.
-4. Put the token in `.npmrc` as `//registry.npmjs.org/:_authToken=${NPM_TOKEN}`, and set `NPM_TOKEN` in your shell. Never commit it.
-5. If the name is taken, change `name` in the root `package.json` and in the package manifests.
+Sign in to npm, enable 2FA, and confirm publish access to the `@leanloop` organization. Use the [npm publishing guide](NPM_PUBLISH_GUIDE.md) for the workflow authorization, release order, and clean installation check. Run the CLI against `examples/traces/wasteful-agent.jsonl` and confirm at least five findings.
 
-### Publish
-
-```bash
-pnpm install
-pnpm build
-pnpm --filter leanloop pack --dry-run
-pnpm --filter @leanloop/sdk pack --dry-run
-pnpm --filter @leanloop/core pack --dry-run
-```
-
-Check that each tarball contains `dist`, `README.md`, and `package.json`, and no `.env` or test files. Then publish in dependency order:
-
-```bash
-pnpm --filter @leanloop/core publish --access public --provenance
-pnpm --filter @leanloop/sdk publish --access public --provenance
-pnpm --filter leanloop publish --access public --provenance
-```
-
-The tag workflow in `.github/workflows` can do the same on a `v*` tag when `NPM_TOKEN` is set as a repository secret.
-
-### Check it works
-
-```bash
-mkdir /tmp/leanloop-check && cd /tmp/leanloop-check
-npm init -y
-npm install leanloop @leanloop/sdk
-npx leanloop audit <path-to-trace.jsonl>
-```
-
-A run on `examples/traces/wasteful-agent.jsonl` must report at least five findings.
-
-## 3. Live replay
+## 3. Private Replay preview
 
 Live replay sends one original model call and one changed call to your provider, then compares the results. It needs a provider key and the workspace that may use it.
 
